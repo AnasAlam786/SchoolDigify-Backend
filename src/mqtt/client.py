@@ -7,6 +7,12 @@ from pathlib import Path
 # from .mqtt_handler import handle_device_event
 import paho.mqtt.client as mqtt
 
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+MQTT_CA_CERT = Path(os.getenv(
+    "MQTT_CA_CERT",
+    str(BASE_DIR / "certs" / "emqxsl-ca.crt")
+))
 
 class MQTTService:
 
@@ -23,14 +29,14 @@ class MQTTService:
             password=os.getenv("MQTT_PASSWORD")
         )
 
-        cert_path = (
-            Path(app.root_path).parent
-            / "certs"
-            / "emqxsl-ca.crt"
-        )
+
+        if not MQTT_CA_CERT.is_file():
+            raise FileNotFoundError(
+                f"MQTT CA certificate not found: {MQTT_CA_CERT}"
+            )
 
         self.client.tls_set(
-            ca_certs=str(cert_path),
+            ca_certs=str(MQTT_CA_CERT),
             cert_reqs=ssl.CERT_REQUIRED
         )
 
