@@ -131,9 +131,9 @@ def create_app():
     from src.mqtt.client import MQTTService
 
     mqtt_service = MQTTService(app)
-    mqtt_service.start()
 
-    # Make MQTT available throughout the Flask application
+    # Register before start() so callbacks and request handlers see the same service.
     app.extensions["mqtt"] = mqtt_service
+    mqtt_service.start()
 
     return app

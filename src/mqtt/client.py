@@ -1,8 +1,10 @@
 
-from multiprocessing.util import info
 import os
 import json
 import ssl
+import threading
+import time
+import uuid
 from pathlib import Path
 # from .mqtt_handler import handle_device_event
 import paho.mqtt.client as mqtt
@@ -18,10 +20,15 @@ class MQTTService:
 
     def __init__(self, app):
         self.app = app
+        self._started = False
+        self._has_connected = False
+        self._connected_event = threading.Event()
+        self._last_disconnect_log = 0
+        self._mqtt_log_messages = set()
 
         self.client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-            client_id="schooldigify-flask-backend"
+            client_id=f"schooldigify-flask-backend-{uuid.uuid4().hex[:12]}"
         )
 
         self.client.username_pw_set(
@@ -41,6 +48,8 @@ class MQTTService:
         )
 
         self.client.on_connect = self.on_connect
+        self.client.on_disconnect = self.on_disconnect
+        self.client.on_log = self.on_log
         self.client.on_message = self.on_message
 
         self.client.reconnect_delay_set(
@@ -49,20 +58,43 @@ class MQTTService:
         )
 
     def on_connect(self, client, userdata, flags, reason_code, properties):
-
-        print(f"MQTT connected with reason code: {reason_code}")
-        if reason_code == 0:
-            self.app.logger.info("Connected to EMQX successfully")
-
-            client.subscribe("school/+/device/+/events", qos=1)
-            
-            self.app.logger.info(
-                "Subscribed to device events topic"
-            )
+        is_failure = getattr(reason_code, "is_failure", None)
+        if is_failure is None:
+            is_success = reason_code == 0
         else:
-            self.app.logger.error(
-                f"EMQX connection failed: {reason_code}"
-            )
+            is_success = not is_failure
+
+        if is_success:
+            self._connected_event.set()
+            if not self._has_connected:
+                print("MQTT connected successfully", flush=True)
+                self.app.logger.info("Connected to EMQX successfully")
+                self._has_connected = True
+
+            result, _ = client.subscribe("school/+/device/+/events", qos=1)
+            if result == mqtt.MQTT_ERR_SUCCESS:
+                self.app.logger.debug("Subscribed to device events topic")
+            else:
+                self.app.logger.error("Failed to subscribe to device events topic: %s", result)
+        else:
+            self._connected_event.clear()
+            print(f"MQTT connection failed: {reason_code}", flush=True)
+            self.app.logger.error("EMQX connection failed: %s", reason_code)
+
+    def on_disconnect(self, client, userdata, disconnect_flags, reason_code, properties):
+        self._connected_event.clear()
+        now = time.monotonic()
+        if now - self._last_disconnect_log >= 30:
+            print(f"MQTT disconnected: {reason_code}", flush=True)
+            self.app.logger.warning("Disconnected from EMQX: %s", reason_code)
+            self._last_disconnect_log = now
+
+    def on_log(self, client, userdata, level, message):
+        if message not in self._mqtt_log_messages:
+            print(f"MQTT {level}: {message}", flush=True)
+            if level in (mqtt.MQTT_LOG_ERR, mqtt.MQTT_LOG_WARNING):
+                self.app.logger.error("Paho MQTT: %s", message)
+            self._mqtt_log_messages.add(message)
 
     def on_message(self, client, userdata, message):
         try:
@@ -84,6 +116,9 @@ class MQTTService:
             
 
     def start(self):
+        if self._started:
+            return
+
         host = os.getenv("MQTT_HOST")
         port = int(os.getenv("MQTT_PORT", "8883"))
 
@@ -93,44 +128,57 @@ class MQTTService:
         self.client.connect_async(
             host,
             port,
-            keepalive=60
+            keepalive=60,
+            clean_start=True
         )
 
         self.client.loop_start()
+        self._started = True
 
         self.app.logger.info("MQTT connection process started")
 
     def publish(self, topic, data):
+        if not self._connected_event.is_set():
+            if not self._connected_event.wait(timeout=10):
+                raise ConnectionError("MQTT is not connected")
+
         if not self.client.is_connected():
             raise ConnectionError("MQTT is not connected")
 
         payload = json.dumps(data)
 
-        info = self.client.publish(
+        message_info = self.client.publish(
             topic,
             payload,
             qos=1,
             retain=False
         )
 
-        if info.rc != mqtt.MQTT_ERR_SUCCESS:
-            raise RuntimeError("MQTT publish failed")
+        if message_info.rc != mqtt.MQTT_ERR_SUCCESS:
+            raise RuntimeError(
+                f"MQTT publish failed with result {message_info.rc}"
+            )
 
-        # Wait for EMQX acknowledgement (maximum 5 seconds)
-        info.wait_for_publish(timeout=5)
+        try:
+            message_info.wait_for_publish(timeout=10)
+        except RuntimeError as exc:
+            raise TimeoutError(
+                "EMQX did not acknowledge the MQTT publish within 10 seconds"
+            ) from exc
 
-        if not info.is_published():
-            raise TimeoutError("EMQX did not acknowledge the message")
+        if not message_info.is_published():
+            raise TimeoutError("EMQX did not acknowledge the MQTT publish")
 
         self.app.logger.info(
             "MQTT message acknowledged | Topic: %s | MID: %s",
             topic,
-            info.mid
+            message_info.mid
         )
-        
 
-        return info.mid
+        return message_info.mid
 
     def stop(self):
         self.client.disconnect()
         self.client.loop_stop()
+        self._started = False
+        self._connected_event.clear()
