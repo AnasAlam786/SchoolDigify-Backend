@@ -40,3 +40,32 @@ class StudentsDBEnums:
         'More than 5 Kms',
         name='Home_Distance'
     )
+
+class GenericEnums:
+    StatusEnum = Enum(
+        "active", "deleted",
+        name="Status",
+    )
+
+
+class FingerprintEnums:
+
+    FingerprintDeviceCommandsEnum = Enum(
+        "ENROLL",
+        "DELETE",
+        "ATTENDANCE_SYNC",
+        name="FINGERPRINT_DEVICE_COMMANDS",
+        create_type=False,
+        inherit_schema=True,
+    )
+
+    FingerprintDeviceCommandStatusEnum = Enum(
+        "PENDING",
+        "CLAIMED",
+        "COMPLETED",
+        "FAILED",
+        "EXPIRED",
+        name="FINGERPRINT_DEVICE_COMMAND_STATUS",
+        create_type=False,
+        inherit_schema=True,
+    )

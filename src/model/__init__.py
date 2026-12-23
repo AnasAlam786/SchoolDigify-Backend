@@ -36,6 +36,11 @@ from .FeeTransaction import FeeTransaction
 
 from .TCRecords import TCRecords
 
+from .FingerprintDevices import FingerprintDevices
+from .FingerprintEnrollments import FingerprintEnrollments
+from .TeachersAttendanceRecord import TeachersAttendanceRecord
+from .FingerprintDeviceCommands import FingerprintDeviceCommands
+
 # Optional: control what `from src.model import *` brings in
 __all__ = [
     "Schools",
@@ -71,4 +76,9 @@ __all__ = [
     "FeeHeads",
     "FeeSessionData",
     "FeeTransaction",
+
+    "FingerprintDevices",
+    "FingerprintEnrollments",
+    "TeachersAttendanceRecord",
+    "FingerprintDeviceCommands",
 ]

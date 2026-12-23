@@ -39,4 +39,8 @@ class Schools(db.Model):
     holidays = db.relationship("AttendanceHolidays", back_populates="school")
     papers = db.relationship("Papers", back_populates="school")
     school_sessions = db.relationship("SchoolSession", back_populates="school")
+    fingerprint_devices = db.relationship(
+        "FingerprintDevices",
+        back_populates="school"
+    )
 

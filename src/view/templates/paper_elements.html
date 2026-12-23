@@ -50,7 +50,10 @@
             <p style="font-size: 1.2em; font-weight: bold; margin: 0;">{{ event }}</p>
 
 
-            <div style=" display: flex; justify-content: space-between; align-items: center; width: 100%;">
+
+            <div
+                style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 20px; width: 100%;">
+
                 {% if hrs %}
                 <div style="display: flex; gap: 6px;">
                     <span style="font-weight: 600;">Time:</span>
@@ -80,6 +83,7 @@
                 {% endif %}
 
             </div>
+
         </div>
 
 
@@ -139,7 +143,7 @@
                 {% if question.type == "singleWord" and question.subQuestion|length != 0 %}
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0; width: 100%;">
                     <p style="margin: 0; line-height: 1.4; padding-left: 35px; text-indent: -35px;"><strong>
-                        Q{{ loop.index }}. {{ question.qText }}</strong></p>
+                            Q{{ loop.index }}. {{ question.qText }}</strong></p>
                     <span style="font-weight: bold;">{{ question.marks }}</span>
                 </div>
 
@@ -158,7 +162,7 @@
                 {% if question.type == "mcq" and question.subQuestion|length != 0 %}
                 <div style="display: flex; justify-content: space-between; margin-bottom: 0; width: 100%;">
                     <p style="margin: 0; line-height: 1.4; padding-left: 35px; text-indent: -35px;"><strong>
-                        Q{{ loop.index }}. {{ question.qText }}</strong></p>
+                            Q{{ loop.index }}. {{ question.qText }}</strong></p>
                     <span style="font-weight: bold;">{{ question.marks }}</span>
                 </div>
 

@@ -38,3 +38,12 @@ class TeachersLogin(db.Model):
     subjects = db.relationship("Subjects", back_populates="staff_data")
     attendance = db.relationship("Attendance", back_populates="staff_data")
     papers = db.relationship("Papers", back_populates="staff_data")
+
+    fingerprint_enrollments = db.relationship(
+        "FingerprintEnrollments",
+        back_populates="teacher"
+    )
+    attendance_records = db.relationship(
+        "TeachersAttendanceRecord",
+        back_populates="teacher"
+    )

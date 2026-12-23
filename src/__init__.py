@@ -127,4 +127,13 @@ def create_app():
     def inject_permissions():
         return dict(has_permission=has_permission)
 
+    # Initialize MQTT service
+    from src.mqtt.client import MQTTService
+
+    mqtt_service = MQTTService(app)
+    mqtt_service.start()
+
+    # Make MQTT available throughout the Flask application
+    app.extensions["mqtt"] = mqtt_service
+
     return app

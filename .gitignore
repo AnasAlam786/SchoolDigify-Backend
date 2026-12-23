@@ -17,3 +17,5 @@ node_modules/
 tempCodeRunnerFile.py
 
 flask_session/
+
+certs/
