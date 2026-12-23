@@ -5,17 +5,25 @@ import ssl
 import threading
 import time
 import uuid
-from pathlib import Path
 # from .mqtt_handler import handle_device_event
 import paho.mqtt.client as mqtt
 
-BASE_DIR = Path(__file__).resolve().parents[2]
 
-configured_ca_cert = os.getenv("MQTT_CA_CERT")
-MQTT_CA_CERT = Path(configured_ca_cert).expanduser() if configured_ca_cert else BASE_DIR / "certs" / "emqxsl-ca.crt"
-if not MQTT_CA_CERT.is_absolute():
-    MQTT_CA_CERT = BASE_DIR / MQTT_CA_CERT
-MQTT_CA_CERT = MQTT_CA_CERT.resolve()
+MQTT_CA_CERT_CONTENT = os.getenv("MQTT_CA_CERT_CONTENT")
+
+
+def build_tls_context():
+    if not MQTT_CA_CERT_CONTENT:
+        raise ValueError("MQTT_CA_CERT_CONTENT is missing")
+
+    ca_content = MQTT_CA_CERT_CONTENT.strip().replace("\\n", "\n")
+    if "-----BEGIN CERTIFICATE-----" not in ca_content:
+        raise ValueError("MQTT_CA_CERT_CONTENT does not contain PEM certificate data")
+
+    context = ssl.create_default_context()
+    context.load_verify_locations(cadata=ca_content)
+    return context
+
 
 class MQTTService:
 
@@ -38,15 +46,12 @@ class MQTTService:
         )
 
 
-        if not MQTT_CA_CERT.is_file():
-            raise FileNotFoundError(
-                f"MQTT CA certificate not found: {MQTT_CA_CERT}"
-            )
+        try:
+            tls_context = build_tls_context()
+        except (ssl.SSLError, ValueError) as exc:
+            raise ValueError(f"Invalid MQTT_CA_CERT_CONTENT: {exc}") from exc
 
-        self.client.tls_set(
-            ca_certs=str(MQTT_CA_CERT),
-            cert_reqs=ssl.CERT_REQUIRED
-        )
+        self.client.tls_set_context(tls_context)
 
         self.client.on_connect = self.on_connect
         self.client.on_disconnect = self.on_disconnect

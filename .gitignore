@@ -19,3 +19,5 @@ tempCodeRunnerFile.py
 flask_session/
 
 certs/
+!certs/
+!certs/*.crt
