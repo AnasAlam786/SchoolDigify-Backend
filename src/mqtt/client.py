@@ -11,10 +11,11 @@ import paho.mqtt.client as mqtt
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
-MQTT_CA_CERT = Path(os.getenv(
-    "MQTT_CA_CERT",
-    str(BASE_DIR / "certs" / "emqxsl-ca.crt")
-))
+configured_ca_cert = os.getenv("MQTT_CA_CERT")
+MQTT_CA_CERT = Path(configured_ca_cert).expanduser() if configured_ca_cert else BASE_DIR / "certs" / "emqxsl-ca.crt"
+if not MQTT_CA_CERT.is_absolute():
+    MQTT_CA_CERT = BASE_DIR / MQTT_CA_CERT
+MQTT_CA_CERT = MQTT_CA_CERT.resolve()
 
 class MQTTService:
 
@@ -51,6 +52,7 @@ class MQTTService:
         self.client.on_disconnect = self.on_disconnect
         self.client.on_log = self.on_log
         self.client.on_message = self.on_message
+        self.client.enable_logger()
 
         self.client.reconnect_delay_set(
             min_delay=1,
@@ -58,6 +60,7 @@ class MQTTService:
         )
 
     def on_connect(self, client, userdata, flags, reason_code, properties):
+        print(f"MQTT CONNACK: reason={reason_code}", flush=True)
         is_failure = getattr(reason_code, "is_failure", None)
         if is_failure is None:
             is_success = reason_code == 0
@@ -83,6 +86,7 @@ class MQTTService:
 
     def on_disconnect(self, client, userdata, disconnect_flags, reason_code, properties):
         self._connected_event.clear()
+        print(f"MQTT disconnected: reason={reason_code}", flush=True)
         now = time.monotonic()
         if now - self._last_disconnect_log >= 30:
             print(f"MQTT disconnected: {reason_code}", flush=True)
@@ -135,12 +139,12 @@ class MQTTService:
         self.client.loop_start()
         self._started = True
 
-        self.app.logger.info("MQTT connection process started")
+        self.app.logger.info("MQTT connection process started | host=%s | port=%s", host, port)
 
     def publish(self, topic, data):
         if not self._connected_event.is_set():
-            if not self._connected_event.wait(timeout=10):
-                raise ConnectionError("MQTT is not connected")
+            if not self._connected_event.wait(timeout=15):
+                raise ConnectionError("MQTT is not connected (broker connection timeout)")
 
         if not self.client.is_connected():
             raise ConnectionError("MQTT is not connected")
