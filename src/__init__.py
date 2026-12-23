@@ -127,13 +127,19 @@ def create_app():
     def inject_permissions():
         return dict(has_permission=has_permission)
 
-    # Initialize MQTT service
+    return app
+
+
+def initialize_mqtt(app):
     from src.mqtt.client import MQTTService
 
     mqtt_service = MQTTService(app)
-
-    # Register before start() so callbacks and request handlers see the same service.
     app.extensions["mqtt"] = mqtt_service
     mqtt_service.start()
 
-    return app
+    print(
+        "MQTT INITIALIZED",
+        "PID:", os.getpid(),
+        "CLIENT ID:", mqtt_service.client._client_id.decode(),
+        flush=True
+    )
