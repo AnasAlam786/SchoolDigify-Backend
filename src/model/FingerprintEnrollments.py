@@ -1,8 +1,6 @@
-
-
 from sqlalchemy import (
     Column, Integer, BigInteger, Text, DateTime,
-    ForeignKey, func
+    ForeignKey, func, Index, text
 )
 from sqlalchemy.dialects.postgresql import ENUM
 from src import db
@@ -14,6 +12,13 @@ StatusEnum = GenericEnums.StatusEnum
 class FingerprintEnrollments(db.Model):
     __tablename__ = "FingerprintEnrollments"
     __table_args__ = (
+        Index(
+            "uq_active_device_sensor_finger",
+            "device_id",
+            "sensor_finger_id",
+            unique=True,
+            postgresql_where=text("status = 'active'")
+        ),
         {"schema": "public"},
     )
 

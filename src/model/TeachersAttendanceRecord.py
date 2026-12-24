@@ -44,7 +44,7 @@ class TeachersAttendanceRecord(db.Model):
         nullable=True
     )
 
-    event_type = Column(TeachersAttendanceEventEnum, nullable=False)
+    event_type = Column(TeachersAttendanceEventEnum, nullable=True)
     recorded_at = Column(DateTime(timezone=True), nullable=False)
 
     # Relationships

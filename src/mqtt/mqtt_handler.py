@@ -1,7 +1,10 @@
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
 
 from src import db
+from sqlalchemy.exc import IntegrityError
+from src.model.TeachersLogin import TeachersLogin
 from src.model.FingerprintDeviceCommands import FingerprintDeviceCommands
 from src.model.FingerprintDevices import FingerprintDevices
 from src.model.FingerprintEnrollments import FingerprintEnrollments
@@ -49,7 +52,12 @@ def handle_enrollment(topic, payload):
 
     try:
         command_id = int(command_id)
-        DB_command = db.session.get(FingerprintDeviceCommands, command_id)
+        DB_command = (
+            db.session.query(FingerprintDeviceCommands)
+            .filter(FingerprintDeviceCommands.id == command_id)
+            .with_for_update()
+            .first()
+        )
 
         if not DB_command:
             print(f"Command not found: {command_id}")
@@ -85,12 +93,24 @@ def handle_enrollment(topic, payload):
                 DB_command.completed_at = now
             else:
                 existing = FingerprintEnrollments.query.filter_by(
-                    teacher_id=int(enrollment_payload.get("teacher_id")),
+                    device_id=DB_command.device_id,
                     sensor_finger_id=int(sensor_finger_id),
                     status="active",
                 ).first()
 
-                if not existing:
+                if existing:
+                    if existing.teacher_id != int(enrollment_payload.get("teacher_id")):
+                        DB_command.status = "FAILED"
+                        DB_command.result = {
+                            "error": "Fingerprint slot already assigned to another teacher"
+                        }
+                        DB_command.completed_at = now
+                    else:
+                        DB_command.status = "COMPLETED"
+                        DB_command.result = payload
+                        DB_command.completed_at = now
+
+                else:
                     db.session.add(FingerprintEnrollments(
                         teacher_id=int(enrollment_payload.get("teacher_id")),
                         device_id=DB_command.device_id,
@@ -100,9 +120,9 @@ def handle_enrollment(topic, payload):
                         enrolled_at=now,
                     ))
 
-                DB_command.status = "COMPLETED"
-                DB_command.result = payload
-                DB_command.completed_at = now
+                    DB_command.status = "COMPLETED"
+                    DB_command.result = payload
+                    DB_command.completed_at = now
 
         elif event == "enrollment_failed":
             DB_command.status = "FAILED"
@@ -121,6 +141,7 @@ def handle_enrollment(topic, payload):
         raise
 
 def handle_mark_attendance(topic, payload):
+
     topic_device_id = get(topic)
     if not topic_device_id:
         print(f"Invalid topic: {topic}")
@@ -142,35 +163,48 @@ def handle_mark_attendance(topic, payload):
         enrollment = FingerprintEnrollments.query.filter_by(
             teacher_id=teacher_id,
             device_id=topic_device_id,
-            # sensor_finger_id=sensor_finger_id,
+            sensor_finger_id=sensor_finger_id,
             status="active",
-        ).first()
+        ).with_for_update().first()
+
         if not enrollment:
             print("No active fingerprint enrollment matches attendance event")
             return
 
-        latest = (
-            TeachersAttendanceRecord.query
-            .filter_by(teacher_id=teacher_id)
-            .order_by(TeachersAttendanceRecord.recorded_at.desc())
-            .first()
-        )
-        event_type = "OUT" if latest and latest.event_type == "IN" else "IN"
+        # to prevent duplicate attendance records, check if a record exists within the last 5 seconds
+
+        now = datetime.now(ZoneInfo("Asia/Kolkata"))
+        cooldown_time = now - timedelta(seconds=5)
+
+        recent_attendance = TeachersAttendanceRecord.query.filter(
+            TeachersAttendanceRecord.teacher_id == teacher_id,
+            TeachersAttendanceRecord.fingerprint_enrollment_id == enrollment.id,
+            TeachersAttendanceRecord.recorded_at >= cooldown_time
+        ).first()
+
+        if recent_attendance:
+            print(
+                f"Duplicate fingerprint scan ignored | teacher={teacher_id} "
+                f"device={topic_device_id}"
+            )
+            db.session.rollback()
+            return
 
         db.session.add(TeachersAttendanceRecord(
             teacher_id=teacher_id,
             fingerprint_enrollment_id=enrollment.id,
-            event_type=event_type,
-            recorded_at=datetime.now(ZoneInfo("Asia/Kolkata")),
+            event_type=None,
+            recorded_at=now,
         ))
         db.session.commit()
         print(
             f"Attendance recorded | teacher={teacher_id} "
-            f"device={topic_device_id} event={event_type}"
+            f"device={topic_device_id}"
         )
     except Exception:
         db.session.rollback()
         raise
+
 
 def handle_finger_delete(topic, payload):
     command_id = payload.get("command_id")
@@ -194,7 +228,12 @@ def handle_finger_delete(topic, payload):
 
     try:
         command_id = int(command_id)
-        DB_command = db.session.get(FingerprintDeviceCommands, command_id)
+        DB_command = (
+            db.session.query(FingerprintDeviceCommands)
+            .filter(FingerprintDeviceCommands.id == command_id)
+            .with_for_update()
+            .first()
+        )
 
         if not DB_command:
             print(f"Command not found: {command_id}")
@@ -230,9 +269,10 @@ def handle_finger_delete(topic, payload):
 
             enrollment = FingerprintEnrollments.query.filter_by(
                 teacher_id=int(delete_payload.get("teacher_id")),
+                device_id=DB_command.device_id,
                 sensor_finger_id=int(delete_payload.get("sensor_finger_id")),
                 status="active",
-            ).first()
+            ).with_for_update().first()
 
             if enrollment:
                 enrollment.status = "deleted"

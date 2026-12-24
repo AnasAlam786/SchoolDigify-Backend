@@ -144,10 +144,13 @@ class MQTTService:
         try:
             payload = json.loads(message.payload.decode("utf-8"))
 
-            self.app.logger.info(
-                "MQTT received | Topic: %s | Payload: %s",
-                message.topic,
-                payload
+            self._log_identity(
+                f"MQTT MESSAGE RECEIVED | "
+                f"MID={message.mid} | "
+                f"QOS={message.qos} | "
+                f"DUP={message.dup} | "
+                f"TOPIC={message.topic} | "
+                f"PAYLOAD={payload}"
             )
 
             with self.app.app_context():
