@@ -1,9 +1,11 @@
 # src/controller/marks/bulk_certificate_results.py
 
 import math
+import json
+import os
 import re
 
-from flask import session, request, jsonify, Blueprint, render_template
+from flask import session, request, jsonify, Blueprint, render_template, current_app
 
 from src.model import SchoolSession
 from src.model.ClassAccess import ClassAccess
@@ -20,6 +22,92 @@ from src.controller.permissions.permission_required import permission_required
 from src.controller.auth.login_required import login_required
 
 bulk_markheet_certificate_bp = Blueprint('bulk_markheet_certificate_bp', __name__)
+
+
+def get_marksheet_root():
+    template_folder = current_app.template_folder
+    if not os.path.isabs(template_folder):
+        template_folder = os.path.join(current_app.root_path, template_folder)
+    return os.path.join(template_folder, "pdf-components", "marksheets")
+
+
+def get_marksheet_designs():
+    root = get_marksheet_root()
+    directory_path = os.path.join(root, "design_directory.json")
+    if not os.path.isfile(directory_path):
+        return []
+
+    try:
+        with open(directory_path, "r", encoding="utf-8") as directory_file:
+            directory = json.load(directory_file)
+    except (OSError, json.JSONDecodeError):
+        return []
+
+    designs = []
+    for entry in directory.get("designs", []):
+        design_id = entry.get("id")
+        front_template = entry.get("front_template")
+        marksheet_template = entry.get("marksheet_template")
+        if not design_id or not front_template or not marksheet_template:
+            continue
+        if (
+            os.path.basename(design_id) != design_id
+            or os.path.basename(front_template) != front_template
+            or os.path.basename(marksheet_template) != marksheet_template
+        ):
+            continue
+
+        design_dir = os.path.join(root, design_id)
+        front_path = os.path.join(design_dir, front_template)
+        marksheet_path = os.path.join(design_dir, marksheet_template)
+        if not os.path.isfile(front_path) or not os.path.isfile(marksheet_path):
+            continue
+
+        designs.append({
+            "id": design_id,
+            "name": entry.get("name") or design_id.replace("_", " ").replace("-", " ").title(),
+            "front_template": front_template,
+            "marksheet_template": marksheet_template,
+        })
+
+    return designs
+
+
+def get_default_marksheet_design_id():
+    root = get_marksheet_root()
+    directory_path = os.path.join(root, "design_directory.json")
+    try:
+        with open(directory_path, "r", encoding="utf-8") as directory_file:
+            directory = json.load(directory_file)
+        default_id = directory.get("default")
+    except (OSError, json.JSONDecodeError):
+        default_id = None
+
+    available_ids = {design["id"] for design in get_marksheet_designs()}
+    if default_id in available_ids:
+        return default_id
+    if "classical" in available_ids:
+        return "classical"
+    if available_ids:
+        return next(iter(available_ids))
+    return None
+
+
+def get_marksheet_design(design_id=None):
+    designs = get_marksheet_designs()
+    if not designs:
+        return None
+
+    selected_id = design_id or get_default_marksheet_design_id()
+    for design in designs:
+        if design["id"] == selected_id:
+            return design
+
+    default_id = get_default_marksheet_design_id()
+    for design in designs:
+        if design["id"] == default_id:
+            return design
+    return designs[0]
 
 
 
@@ -481,10 +569,33 @@ def prepare_result_for_template(result):
 
 
 
+@bulk_markheet_certificate_bp.route('/api/marksheet_designs', methods=["GET"])
+@login_required
+@permission_required('get_result')
+def marksheet_designs():
+    designs = get_marksheet_designs()
+    return jsonify({
+        "default_design_id": get_default_marksheet_design_id(),
+        "designs": [
+            {
+                "id": design["id"],
+                "name": design["name"],
+            }
+            for design in designs
+        ]
+    })
+
+
+@bulk_markheet_certificate_bp.route('/api/print_marksheet_front', methods=["GET"])
 @bulk_markheet_certificate_bp.route('/api/print_classical_marksheet_front', methods=["GET"])
 @login_required
 @permission_required('get_result')
-def print_classical_marksheet_front():
+def print_marksheet_front():
+    design_id = "classical" if request.path.endswith("/print_classical_marksheet_front") else None
+    design = get_marksheet_design(request.args.get("design_id") or design_id)
+    if design is None:
+        return jsonify({"message": "No complete marksheet designs are available."}), 404
+
     school = (
         db.session.query(
             Schools.Logo,
@@ -503,7 +614,7 @@ def print_classical_marksheet_front():
     session_year = f"{current_session}-{str(current_session + 1)[-2:]}"
 
     html = render_template(
-        'pdf-components/marksheets/classical/classic_front.html',
+        f'pdf-components/marksheets/{design["id"]}/{design["front_template"]}',
         school_logo=session.get("logo") or school.Logo,
         school_name=school.School_Name,
         school_address=school.Address,
@@ -589,8 +700,14 @@ def bulk_download_results():
     current_session = int(current_session_id)
     session_year = f"{current_session}-{str(current_session + 1)[-2:]}"
 
+    design = get_marksheet_design(payload.get("design_id"))
+    if design is None:
+        return jsonify({"message": "No complete marksheet designs are available."}), 404
+
     # Generate HTML for bulk results
-    html = render_template('pdf-components/marksheets/classical/classic_marksheet.html', students=students_data, 
+    html = render_template(
+                            f'pdf-components/marksheets/{design["id"]}/{design["marksheet_template"]}',
+                            students=students_data,
                             principle_sign=principal_sign, teacher_sign=teacher_sign, 
                             principal_name=principal_name, teacher_name=teacher_name,
                             school_logo=session.get("logo") or school.Logo,

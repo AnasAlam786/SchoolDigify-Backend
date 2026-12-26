@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Results</title>
+  <style>
+    @font-face {
+      font-family: 'SignatureFont';
+      src: url("{{ url_for('static', filename='Bastliga One.ttf', _external=True) }}") format('truetype');
+    }
+
+    @page { size: A4 portrait; margin: 0; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .student-result {
+      --navy: #17285c;
+      --gold: #c5972f;
+      --coral: #c9443c;
+      --teal: #13857b;
+      --violet: #6b4fa3;
+      --cream: #fffaf0;
+      --line: #cfd3e2;
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      overflow: hidden;
+      padding: 10mm;
+      background: #fff;
+      color: #222739;
+      display: flex;
+      flex-direction: column;
+      gap: 3mm;
+      break-after: page;
+      page-break-after: always;
+    }
+
+    .student-result:last-child { break-after: auto; page-break-after: auto; }
+
+    /* Double certificate frame */
+    .student-result::before,
+    .student-result::after { content: ""; position: absolute; pointer-events: none; }
+    .student-result::before { inset: 4.5mm; border: 1.4mm solid var(--navy); }
+    .student-result::after { inset: 6.9mm; border: 0.4mm solid var(--gold); }
+
+    /* Masthead */
+    .sr-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .sr-logo { width: 24mm; height: 24mm; object-fit: contain; }
+    .sr-heading { display: block; width: 136mm; height: 27.2mm; }
+
+    .sr-ribbon {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      height: 12mm;
+      padding: 0 3mm;
+      border-radius: 6mm;
+      border: 0.5mm solid var(--gold);
+      background: var(--cream);
+    }
+
+    .sr-icons { display: flex; gap: 2.2mm; }
+    .decorative-icon { width: 7mm; height: 7mm; object-fit: contain; }
+
+    .sr-title {
+      padding: 1.2mm 6mm;
+      border-radius: 5mm;
+      background: var(--navy);
+      color: #fff;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 13pt;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      white-space: nowrap;
+    }
+
+    .sr-title span { margin-left: 2mm; color: #ffe3a0; }
+
+    /* Student profile */
+    .sr-profile { display: flex; align-items: center; gap: 5mm; flex-shrink: 0; }
+
+    .student-image {
+      width: 31mm;
+      height: 37mm;
+      flex-shrink: 0;
+      object-fit: cover;
+      object-position: top;
+      padding: 1mm;
+      border: 0.8mm solid var(--gold);
+      border-radius: 16mm 16mm 3mm 3mm;
+    }
+
+    .sr-info {
+      flex: 1;
+      min-width: 0;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10.5pt;
+    }
+
+    .sr-info td {
+      padding: 0.8mm 2mm;
+      border-bottom: 0.25mm dotted #b9bfd4;
+      vertical-align: bottom;
+      overflow-wrap: anywhere;
+      font-weight: 600;
+    }
+
+    .sr-info td.sr-label { color: #5b627c; font-size: 9pt; font-weight: 700; }
+
+    .sr-info td.sr-name {
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 17pt;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    /* Marks table */
+    .sr-marks { position: relative; isolation: isolate; flex: 1; min-height: 0; }
+
+    .center-logo {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 65%;
+      max-height: 90%;
+      object-fit: contain;
+      opacity: 0.08;
+      z-index: -1;
+    }
+
+    .sr-table {
+      width: 100%;
+      height: 100%;
+      border-collapse: collapse;
+      text-align: center;
+      font-size: 13pt;
+      border: 0.6mm solid var(--navy);
+    }
+
+    .sr-table th,
+    .sr-table td { padding: 1.3mm 1.2mm; border: 0.25mm solid var(--line); }
+
+    .sr-table thead th {
+      background: var(--navy);
+      border-color: #56659a;
+      color: #fff;
+      font-size: 10.5pt;
+      line-height: 1.2;
+    }
+
+    .sr-table thead th.term-total-header { background: #2d4288; }
+    .sr-table thead th.grand-total-header { background: #f0cf7a; color: var(--navy); font-size: 11.5pt; }
+    .exam-base-text { margin-top: 0.5mm; font-size: 8pt; font-weight: 400; }
+
+    .sr-table tbody th {
+      text-align: left;
+      padding-left: 2.5mm;
+      color: #16192a;
+      font-size: 11.5pt;
+    }
+
+    .subject-row th { border-left: 1.4mm solid var(--coral) !important; }
+    .subject-row:nth-child(4n+2) th { border-left-color: var(--teal) !important; }
+    .subject-row:nth-child(4n+3) th { border-left-color: var(--violet) !important; }
+    .subject-row:nth-child(4n) th { border-left-color: var(--gold) !important; }
+    .subject-row:nth-child(even) { background: rgba(23, 40, 92, 0.035); }
+
+    .term-total-cell { font-weight: 800; background: rgba(23, 40, 92, 0.07); }
+    .grand-total-cell { font-weight: 800; font-size: 14pt; background: rgba(240, 207, 122, 0.3); }
+
+    .total-row { font-weight: 800; color: var(--navy); background: rgba(23, 40, 92, 0.09); }
+    .total-row.sr-percent { color: var(--coral); background: rgba(240, 207, 122, 0.25); }
+    .sr-table .total-row:first-of-type > * { border-top: 0.6mm solid var(--navy); }
+    .sr-max { font-size: 0.65em; font-weight: 400; opacity: 0.75; white-space: nowrap; }
+
+    /* Compact sizing for long mark lists */
+    .sr-dense .sr-table { font-size: 10.5pt; }
+    .sr-dense .sr-table th,
+    .sr-dense .sr-table td { padding: 0.6mm 0.7mm; }
+    .sr-dense .sr-table thead th,
+    .sr-dense .sr-table tbody th { font-size: 9pt; }
+    .sr-dense .grand-total-cell { font-size: 11pt; }
+    .sr-dense .exam-base-text { font-size: 7pt; }
+
+    /* Achievements */
+    .sr-awards {
+      display: grid;
+      flex-shrink: 0;
+      border: 0.5mm solid var(--gold);
+      border-radius: 4mm;
+      background: var(--cream);
+      padding: 2mm 0;
+      text-align: center;
+    }
+
+    .sr-award { display: flex; flex-direction: column; align-items: center; }
+    .sr-award + .sr-award { border-left: 0.3mm dashed var(--gold); }
+
+    .sr-value {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 16mm;
+      font-size: 19pt;
+      font-weight: 800;
+      color: var(--teal);
+    }
+
+    .sr-value img { width: 16mm; max-height: 16mm; object-fit: contain; }
+    .sr-value.sr-rank { color: var(--violet); font-family: Georgia, serif; font-size: 27pt; }
+    .sr-value sup { font-size: 0.45em; }
+    .sr-value .sr-days { color: #222739; }
+    .sr-caption { color: var(--navy); font-size: 8.5pt; font-weight: 800; letter-spacing: 1.2px; }
+
+    /* Signatures */
+    .sr-signs { display: flex; gap: 8mm; flex-shrink: 0; padding: 0 3mm; }
+    .sr-sign { flex: 1; min-width: 0; text-align: center; }
+
+    .sr-sign-space {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      height: 17mm;
+      border-bottom: 0.4mm solid var(--navy);
+    }
+
+    .sr-sign-space img { max-width: 85%; max-height: 16mm; object-fit: contain; }
+
+    .sr-signature {
+      display: inline-block;
+      transform: rotate(-6deg);
+      font-family: 'SignatureFont', cursive;
+      font-size: 12mm;
+      font-weight: 100;
+      line-height: 1;
+      color: #c20000;
+      white-space: nowrap;
+    }
+
+    .sr-sign-label { margin-top: 1mm; color: var(--navy); font-size: 9.5pt; font-weight: 700; }
+
+    @media screen {
+      .student-result { margin: 0 auto 6mm; }
+    }
+
+    @media print {
+      html, body { margin: 0; padding: 0; }
+
+      .classic-front,
+      .student-result { width: 210mm; height: 297mm; margin: 0; }
+    }
+  </style>
+</head>
+
+<body>
+  {% for student in students %}
+  {% set student_data = student.student %}
+  {% set exam_columns = student.exam_columns %}
+  {% set subjects = student.subjects %}
+  <div class="student-result {% if subjects|length > 10 or exam_columns|length > 8 %}sr-dense{% endif %}">
+
+    <header class="sr-header">
+      <img class="sr-logo" src="{{ session['logo'] }}">
+      <img class="sr-heading" src="{{ school_heading_image }}">
+      <img class="sr-logo" src="{{ session['logo'] }}">
+    </header>
+
+    <div class="sr-ribbon">
+      <div class="sr-icons">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Book_Icon.png', _external=True) }}">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Computer_Icon.png', _external=True) }}">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Color_Plate_Icon.png', _external=True) }}">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/DNA_icon.png', _external=True) }}">
+      </div>
+      <div class="sr-title">PROGRESS REPORT <span>{{ sesion_year }}</span></div>
+      <div class="sr-icons">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Eqn_Icon.png', _external=True) }}">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Globe_Icon.png', _external=True) }}">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Microscope_Icon.png', _external=True) }}">
+        <img class="decorative-icon" src="{{ url_for('static', filename='marksheet_icons/Geometry_Icon.png', _external=True) }}">
+      </div>
+    </div>
+
+    <section class="sr-profile">
+      <img class="student-image" src="{{ 'https://lh3.googleusercontent.com/d/' + student_data['IMAGE'] + '=s600'
+        if student_data['IMAGE']
+        else 'https://cdn.pixabay.com/photo/2016/04/22/04/57/graduation-1345143_1280.png' }}">
+
+      <table class="sr-info">
+        <colgroup>
+          <col style="width: 18mm;">
+          <col>
+          <col style="width: 18mm;">
+          <col>
+        </colgroup>
+        <tr>
+          <td class="sr-label">Name:</td>
+          <td class="sr-name" colspan="3">{{student_data["STUDENTS_NAME"]}}</td>
+        </tr>
+        <tr>
+          <td class="sr-label">Class:</td>
+          <td>{{student_data["CLASS"]}}</td>
+          <td class="sr-label">Roll no:</td>
+          <td>{{student_data["ROLL"]}}</td>
+        </tr>
+        <tr>
+          <td class="sr-label">Gender:</td>
+          <td>{{student_data["GENDER"]}}</td>
+          <td class="sr-label">DOB:</td>
+          <td>{{student_data["DOB"]}}</td>
+        </tr>
+        <tr>
+          <td class="sr-label">Father:</td>
+          <td>{{student_data["FATHERS_NAME"]}}</td>
+          <td class="sr-label">Mother:</td>
+          <td>{{student_data["MOTHERS_NAME"]}}</td>
+        </tr>
+        <tr>
+          <td class="sr-label">PEN:</td>
+          <td>{{student_data["PEN"]}}</td>
+          <td class="sr-label">Phone:</td>
+          <td>{{student_data["PHONE"]}}</td>
+        </tr>
+        <tr>
+          <td class="sr-label">Address:</td>
+          <td colspan="3">{{student_data["ADDRESS"]}}</td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="sr-marks">
+      <img class="center-logo" src="{{ session['logo'] }}" alt="School Logo">
+
+      <table class="sr-table">
+        <thead>
+          <tr>
+            <th style="width: 20%;">Subjects</th>
+            {% for exam_data in exam_columns %}
+            {% set exam_name = exam_data.name %}
+            {% if "G. Total" in exam_name or "Grand" in exam_name %}
+            <th class="grand-total-header">
+              {{ exam_name }}
+              {% if exam_data.weightage is not none and exam_data.weightage != '' %}
+              <div class="exam-base-text">Out of {{ exam_data.weightage }}</div>
+              {% endif %}
+            </th>
+            {% elif "Total" in exam_name or "Grades" in exam_name %}
+            <th class="term-total-header">
+              {{ exam_name }}
+              {% if exam_data.weightage is not none and exam_data.weightage != '' %}
+              <div class="exam-base-text">Out of {{ exam_data.weightage }}</div>
+              {% endif %}
+            </th>
+            {% else %}
+            <th>
+              {{ exam_name }}
+              {% if exam_data.weightage is not none and exam_data.weightage != '' %}
+              <div class="exam-base-text">Out of {{ exam_data.weightage }}</div>
+              {% endif %}
+            </th>
+            {% endif %}
+            {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for subject in subjects %}
+          <tr class="subject-row">
+            <th>{{ subject.name }}</th>
+            {% for exam_data in exam_columns %}
+            {% set exam_name = exam_data.name %}
+            {% if "G. Total" in exam_name or "Grand" in exam_name %}
+            <td class="grand-total-cell">{{ exam_data.subject_marks.get(subject.name, "") }}</td>
+            {% elif "Total" in exam_name %}
+            <td class="term-total-cell">{{ exam_data.subject_marks.get(subject.name, "") }}</td>
+            {% else %}
+            <td>
+              {% if exam_data.subject_marks.get(subject.name) is not none and
+              exam_data.subject_marks.get(subject.name) != "" %}
+              {{ exam_data.subject_marks.get(subject.name) }}
+              {% else %}
+              -
+              {% endif %}
+            </td>
+            {% endif %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+
+        <tbody>
+          <tr class="total-row">
+            <th>G.Total</th>
+            {% for exam_data in exam_columns %}
+            <td>
+              {% if "G. Total" in exam_data.name or "Grand" in exam_data.name %}
+              {{ exam_data.exam_total }}
+              <span class="sr-max">/ {{ student.summary.grand_max_total }}</span>
+              {% else %}
+              {{ exam_data.exam_total }}
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+
+          <tr class="total-row sr-percent">
+            <th>%age</th>
+            {% for exam_data in exam_columns %}
+            <td>
+              {% set p = exam_data.percentage %}
+              {% if p %}
+              {{ p }}
+              {% else %}
+              -
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    {% set overall_rank = student.summary.rank %}
+    {% set grid_columns = 4 if overall_rank <= 10 else 3 %}
+    {% set rank_image = None %}
+    {% if overall_rank == 1 %}
+    {% set rank_image = '1st-rank-gold-outline.png' %}
+    {% elif overall_rank == 2 %}
+    {% set rank_image = '2nd-rank-badge.png' %}
+    {% elif overall_rank == 3 %}
+    {% set rank_image = '3rd-rank-badge.png' %}
+    {% endif %}
+
+    <section class="sr-awards" style="grid-template-columns: repeat({{ grid_columns }}, 1fr);">
+      {% if overall_rank <= 10 %}
+      <div class="sr-award">
+        {% if overall_rank <= 3 %}
+        <div class="sr-value">
+          <img src="{{ url_for('static', filename=rank_image, _external=True) }}">
+        </div>
+        {% else %}
+        <div class="sr-value sr-rank">{{ overall_rank }}<sup>th</sup></div>
+        {% endif %}
+        <div class="sr-caption">RANK</div>
+      </div>
+      {% endif %}
+
+      <div class="sr-award">
+        <div class="sr-value">
+          {{ student_data["Attendance"] }}<span class="sr-days">/{{ student_data.get("working_days") if student_data.get("working_days") is not none else "NA" }}</span>
+        </div>
+        <div class="sr-caption">ATTENDANCE</div>
+      </div>
+
+      <div class="sr-award">
+        <div class="sr-value">Very Good</div>
+        <div class="sr-caption">REMARK</div>
+      </div>
+
+      <div class="sr-award">
+        <div class="sr-value">
+          <img src="{{ url_for('static', filename='passed_stamp.png', _external=True) }}">
+        </div>
+        <div class="sr-caption">RESULT</div>
+      </div>
+    </section>
+
+    <footer class="sr-signs">
+      <div class="sr-sign">
+        <div class="sr-sign-space"></div>
+        <div class="sr-sign-label">Parent's Sign</div>
+      </div>
+
+      <div class="sr-sign">
+        <div class="sr-sign-space">
+          {% if teacher_sign %}
+          <img src="https://lh3.googleusercontent.com/d/{{ teacher_sign }}">
+          {% else %}
+          <span class="sr-signature">{{ teacher_name }}</span>
+          {% endif %}
+        </div>
+        <div class="sr-sign-label">Teacher's Sign</div>
+      </div>
+
+      <div class="sr-sign">
+        <div class="sr-sign-space">
+          {% if principle_sign %}
+          <img src="https://lh3.googleusercontent.com/d/{{ principle_sign }}">
+          {% else %}
+          <span class="sr-signature">{{ principal_name }}</span>
+          {% endif %}
+        </div>
+        <div class="sr-sign-label">Principal's Sign</div>
+      </div>
+    </footer>
+
+  </div>
+  {% endfor %}
+</body>
+
+</html>

@@ -1,0 +1,23 @@
+{
+  "default": "classical",
+  "designs": [
+    {
+      "id": "classical",
+      "name": "Classical",
+      "front_template": "classic_front.html",
+      "marksheet_template": "classic_marksheet.html"
+    },
+    {
+      "id": "premium",
+      "name": "Premium",
+      "front_template": "premium_front.html",
+      "marksheet_template": "premium_marksheet.html"
+    },
+    {
+      "id": "horizontal",
+      "name": "Horizontal",
+      "front_template": "horizontal_front.html",
+      "marksheet_template": "horizontal_marksheet.html"
+    }
+  ]
+}
