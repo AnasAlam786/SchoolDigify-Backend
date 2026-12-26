@@ -6,8 +6,13 @@ def permission_required(permission_name):
     def decorator(f):
         @wraps(f)
         def wrapped(*args, **kwargs):
+            permission_names = (
+                [permission_name]
+                if isinstance(permission_name, str)
+                else list(permission_name)
+            )
 
-            if not has_permission(permission_name):
+            if not any(has_permission(name) for name in permission_names):
                 return jsonify(
                     {"error": "You do not have permission to access this resource."}
                 ), 403

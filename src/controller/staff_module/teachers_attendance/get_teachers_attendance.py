@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request, session
 from src import db
 from src.controller.auth.login_required import login_required
 from src.controller.permissions.permission_required import permission_required
+from src.controller.permissions.has_permission import has_permission
 from src.model.AttendanceHolidays import AttendanceHolidays
 from src.model.TeachersAttendanceRecord import TeachersAttendanceRecord
 from src.model.TeachersLogin import TeachersLogin
@@ -73,7 +74,10 @@ def _serialize_record(record):
     "/api/get_teachers_attendance", methods=["GET", "POST"]
 )
 @login_required
-@permission_required("show_staff")
+@permission_required([
+    "view_own_staff_attendance",
+    "view_all_staff_attendance",
+])
 def get_teachers_attendance():
     start_date = _parse_date(_request_value("start_date"))
     end_date = _parse_date(_request_value("end_date"))
@@ -86,21 +90,20 @@ def get_teachers_attendance():
     if start_date > end_date:
         return jsonify({"error": "start_date cannot be after end_date."}), 400
 
-    role_name = str(session.get("role", "")).strip().lower()
-    administrator_roles = {
-        "administrator", "admin", "manager", "principal", "vice principal"
-    }
     school_id = session["school_id"]
     academic_session_id = session.get("session_id")
 
-    if role_name in administrator_roles:
+    if has_permission("view_all_staff_attendance"):
         teacher_ids = [
             teacher_id
             for (teacher_id,) in db.session.query(TeachersLogin.id)
-            .filter(TeachersLogin.school_id == school_id)
+            .filter(
+                TeachersLogin.school_id == school_id,
+                TeachersLogin.status == 'active'
+            )
             .all()
         ]
-    else:
+    elif has_permission("view_own_staff_attendance"):
         try:
             authenticated_teacher_id = int(session["user_id"])
         except (KeyError, TypeError, ValueError):
@@ -111,12 +114,17 @@ def get_teachers_attendance():
             .filter(
                 TeachersLogin.id == authenticated_teacher_id,
                 TeachersLogin.school_id == school_id,
+                TeachersLogin.status == 'active'
             )
             .first()
         )
         if authenticated_teacher is None:
             return jsonify({"error": "Authenticated teacher is invalid."}), 403
         teacher_ids = [authenticated_teacher_id]
+    else:
+        return jsonify({
+            "error": "You do not have permission to view staff attendance."
+        }), 403
 
     range_start = datetime.combine(start_date, time.min, tzinfo=IST).astimezone(UTC)
     range_end = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=IST).astimezone(UTC)
