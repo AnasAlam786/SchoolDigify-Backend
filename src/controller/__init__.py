@@ -42,6 +42,7 @@ from .staff_module.edit_staff.update_staff_api import update_staff_api_bp
 from .staff_module.add_staff.add_staff_api import add_staff_api_bp
 from .staff_module.utils.get_role_permission import get_role_permissions_bp
 from .staff_module.change_status.change_status_api import change_status_api_bp
+from .staff_module.teachers_attendance.get_teachers_attendance import get_teachers_attendance_bp
 
 from .idcard.idcard import idcard_bp
 
@@ -144,6 +145,7 @@ def register_blueprints(app):
     app.register_blueprint(update_staff_bp)
     app.register_blueprint(get_role_permissions_bp)
     app.register_blueprint(change_status_api_bp)
+    app.register_blueprint(get_teachers_attendance_bp)
     
 
     app.register_blueprint(idcard_bp)
