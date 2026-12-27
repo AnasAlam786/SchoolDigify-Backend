@@ -111,7 +111,7 @@ def admission_data():
         "default_admission_no": max_adm + 1,
         "default_sr": max_sr + 1,
         "default_admission_date": current_date,
-        "is_admitted_new": True,
+        "admitted_as_new": True,
         "required_fields": REQUIRED_FIELDS,
         **get_enum_options()
     }

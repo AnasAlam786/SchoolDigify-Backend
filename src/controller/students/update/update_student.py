@@ -95,7 +95,7 @@ def edit_student(student_id):
     # print(f"Student Session: {student_session.__dict__}")
     # print(f"RTE Info: {rte_info.__dict__ if rte_info else 'No RTE Info'}")
 
-    if student_db.is_admitted_new:
+    if student_db.admitted_as_new:
         # NEW student for current session
         has_other_session_records = False
     else:

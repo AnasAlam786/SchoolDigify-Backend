@@ -77,7 +77,6 @@ class StudentsDB(db.Model):
 
     ADMISSION_SESSION = Column(Text, nullable=True)
     admitted_as_new = Column(Boolean, nullable=False)
-    is_admitted_new = synonym('admitted_as_new')
     created_at = Column(db.DateTime, server_default=db.func.now())
     ADDRESS = Column(Text, nullable=True)
     Caste = Column(Text, nullable=True)
