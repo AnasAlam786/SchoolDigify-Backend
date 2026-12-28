@@ -8,6 +8,15 @@ import io
 import json
 import os
 import time
+from PIL import Image
+
+def convert_to_webp(image_data, quality=85):
+    img = Image.open(io.BytesIO(image_data))
+
+    output = io.BytesIO()
+    img.save(output, format='WEBP', quality=quality, method=6)
+
+    return output.getvalue()
 
 
 
@@ -55,10 +64,14 @@ def upload_image(image_base64, image_name, drive_folder_id):
     drive_service = build('drive', 'v3', credentials=creds)
     
     image_data = base64.b64decode(image_base64)
+
+    image_data = convert_to_webp(image_data)
     
     byte_stream = io.BytesIO(image_data)
 
-    media = MediaIoBaseUpload(byte_stream, mimetype='image/jpeg')
+    media = MediaIoBaseUpload(byte_stream, mimetype='image/webp')
+
+    image_name = os.path.splitext(str(image_name))[0] + '.webp'
     
     file_metadata = {
         'name': str(image_name),

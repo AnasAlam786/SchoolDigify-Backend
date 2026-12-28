@@ -7,6 +7,7 @@ import io
 import json
 import os
 import time
+from PIL import Image
 
 load_dotenv()
 
@@ -29,19 +30,29 @@ def upload_image(file_blob, image_name, drive_folder_id):
     creds = get_credentials()
     drive_service = build('drive', 'v3', credentials=creds)
     
-    image_bytes = file_blob.read() if hasattr(file_blob, 'read') else file_blob    
-    byte_stream = io.BytesIO(image_bytes)
+    image_bytes = file_blob.read() if hasattr(file_blob, 'read') else file_blob
+
+    # Convert image to WebP
+    image = Image.open(io.BytesIO(image_bytes))
+    
+    byte_stream = io.BytesIO()
+    image.save(byte_stream, format='WEBP', quality=90, method=4)
+    byte_stream.seek(0)
+
+    # Ensure WebP extension
+    image_name = os.path.splitext(str(image_name))[0] + '.webp'
 
     media = MediaIoBaseUpload(
         byte_stream, 
-        mimetype=getattr(file_blob, 'mimetype', 'image/jpeg'),
+        mimetype='image/webp',
         resumable=False
     )
     
     file_metadata = {
-        'name': str(image_name),
+        'name': image_name,
         'parents': [drive_folder_id]
     }
+
     start = time.perf_counter()
 
     file = drive_service.files().create(
@@ -52,14 +63,20 @@ def upload_image(file_blob, image_name, drive_folder_id):
 
     end = time.perf_counter()
     print(f"Upload image time: {end - start:.6f} seconds")
+
     file_id = file.get('id')
 
-    # make the file publicly accessible
+    # Make the file publicly accessible
     permission = {
         'type': 'anyone',
         'role': 'reader'
     }
-    drive_service.permissions().create(fileId=file_id, body=permission).execute()
+
+    drive_service.permissions().create(
+        fileId=file_id,
+        body=permission
+    ).execute()
+
     return file_id
 
 
