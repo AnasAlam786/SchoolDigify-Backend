@@ -14,6 +14,7 @@ from src.controller.marks.utils.format_marks import prepare_marks_format
 from src.controller.marks.utils.get_attendance_for_marksheet import get_attendance_for_marksheet
 from src.model.ClassData import ClassData
 from src.model.TeachersLogin import TeachersLogin
+from src.model.Roles import Roles
 
 show_marks_bp = Blueprint('show_marks_bp',   __name__)
 
@@ -86,5 +87,37 @@ def show_marks_api():
         # html = render_template('marks_management/marks_table.html', student_marks=[], class_empty=True)
         return jsonify({'error': 'No student marks data found for the given class.'}), 403
 
-    return jsonify({"student_marks":student_marks_data})
+    teacher_detail = (
+        db.session.query(TeachersLogin.Name, TeachersLogin.Sign)
+        .join(ClassAccess, ClassAccess.staff_id == TeachersLogin.id)
+        .join(Roles, TeachersLogin.role_id == Roles.id)
+        .filter(
+            ClassAccess.class_id == class_id,
+            TeachersLogin.status == 'active',
+            Roles.role_name.ilike("teacher"),
+        )
+        .order_by(ClassAccess.granted_at.asc(), ClassAccess.id.asc())
+        .first()
+    )
+
+    principal_detail = (
+        db.session.query(TeachersLogin.Name, TeachersLogin.Sign)
+        .join(Roles, Roles.id == TeachersLogin.role_id)
+        .filter(
+            TeachersLogin.school_id == school_id,
+            Roles.role_name.ilike("principal"),
+        )
+        .first()
+    )
+
+    teacher_name, teacher_sign = teacher_detail or ("", "")
+    principal_name, principal_sign = principal_detail or ("", "")
+
+    return jsonify({
+        "student_marks": student_marks_data,
+        "teacher_name": teacher_name or "",
+        "teacher_sign": teacher_sign or "",
+        "principal_name": principal_name or "",
+        "principal_sign": principal_sign or "",
+    })
     

@@ -38,7 +38,7 @@ def create_watsapp_message_api():
         ).first()
     
     if not student_data:
-        return jsonify({"message": "Student not found"}), 404
+        return jsonify({"error": "Student not found"}), 404
     
     student, current_session, class_data, school = student_data
     
