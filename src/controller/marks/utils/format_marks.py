@@ -437,29 +437,24 @@ def prepare_marks_format(result):
 
     # -----------------------------------------------------
     # PART 10: RETURN THE RESULT
-    # Keep nested fields for Jinja and formatted fields
-    # for React.
     # -----------------------------------------------------
 
-    formatted_result = dict(student)
-    formatted_result.update(result)
+    # -----------------------------------------------------
+    # PART 10: RETURN THE RESULT
+    # Keep student information and marksheet data separate.
+    # -----------------------------------------------------
 
-    formatted_result["student"] = student
-    formatted_result["marks"] = marks
-    formatted_result["exam_order"] = exam_order
+    return {
+        "student": student,
 
-    formatted_result["subject_order"] = [
-        subject["name"] for subject in subjects
-    ]
+        "summary": summary,
 
-    formatted_result["exam_columns"] = exam_columns
-
-    # Match the fields returned by React
-    formatted_result["student_id"] = student.get("id")
-    formatted_result["student_session_id"] = student.get("session_id")
-    formatted_result["STUDENTS_NAME"] = student.get("name")
-    formatted_result["ROLL"] = student.get("roll")
-    formatted_result["CLASS"] = student.get("class")
-    formatted_result["overall_rank"] = summary.get("rank")
-
-    return formatted_result
+        "marksheet": {
+            "marks": marks,
+            "exam_order": exam_order,
+            "subject_order": [
+                subject["name"] for subject in subjects
+            ],
+            "exam_columns": exam_columns,
+        },
+    }

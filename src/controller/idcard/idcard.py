@@ -1,9 +1,6 @@
 
 # src/controller/idcard/idcard.py
 
-import os
-import base64
-import binascii
 import calendar
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -11,9 +8,6 @@ from types import SimpleNamespace
 
 from flask import session, Blueprint, jsonify, request
 from sqlalchemy import and_, func, or_
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
 
 from src.model import Schools, TeachersLogin
 from src.model.StudentsDB import StudentsDB
@@ -39,57 +33,7 @@ from src.controller.fees.utils.fee_calculations import (
     calculate_fee_balance,
 )
 
-AES_KEY = bytes.fromhex(os.environ["QR_CODE_SECRET"])
-cipher = AESGCM(AES_KEY)
-
-def encrypt_student_id(student_id):
-    nonce = os.urandom(12)
-
-    encrypted = cipher.encrypt(
-        nonce,
-        str(student_id).encode(),
-        None
-    )
-
-    token = base64.urlsafe_b64encode(
-        nonce + encrypted
-    ).decode().rstrip("=")
-
-    return token
-
-
-def decrypt_student_id(token):
-    try:
-        token += "=" * (-len(token) % 4)
-
-        data = base64.b64decode(
-            token,
-            altchars=b'-_',
-            validate=True
-        )
-
-        if len(data) < 28:
-            raise ValueError("Invalid token")
-
-        nonce = data[:12]
-        encrypted = data[12:]
-
-        decrypted_id = cipher.decrypt(
-            nonce,
-            encrypted,
-            None
-        ).decode()
-
-        student_id = int(decrypted_id)
-
-        if student_id <= 0:
-            raise ValueError("Invalid student ID")
-
-        return student_id
-
-    except (ValueError, TypeError, binascii.Error, InvalidTag,
-            UnicodeDecodeError, OverflowError):
-        return None
+from src.controller.utils.encrypt_decrypt import encrypt_student_id, decrypt_student_id
 
 
 idcard_bp = Blueprint( 'idcard_bp',   __name__)

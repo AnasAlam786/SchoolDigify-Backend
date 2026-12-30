@@ -10,27 +10,25 @@ from src import db
 
 
 def _set_student_field(student, field, value):
-    student[field] = value
-    nested_student = student.get("student")
-    if isinstance(nested_student, dict):
-        nested_student[field] = value
+    student.setdefault("student", {})[field] = value
 
 
 def get_attendance_for_marksheet(marksheet_data, current_session_id, school_id):
+
     students_with_no_attendance = [
         student
         for student in marksheet_data
-        if student.get("Attendance") is None
+        if student["student"].get("Attendance") is None
         or (
-            isinstance(student.get("Attendance"), str)
-            and not student["Attendance"].strip()
+            isinstance(student["student"].get("Attendance"), str)
+            and not student["student"]["Attendance"].strip()
         )
     ]
 
     student_session_ids = [
-        student.get("student_session_id")
+        student["student"].get("session_id")
         for student in students_with_no_attendance
-        if student.get("student_session_id") is not None
+        if student["student"].get("session_id") is not None
     ]
 
     if student_session_ids:
@@ -50,9 +48,9 @@ def get_attendance_for_marksheet(marksheet_data, current_session_id, school_id):
         present_counts = {}
 
     class_ids = {
-        student.get("class_id")
+        student["student"].get("class_id")
         for student in marksheet_data
-        if student.get("class_id") is not None
+        if student["student"].get("class_id") is not None
     }
 
     school_session = (
@@ -125,10 +123,8 @@ def get_attendance_for_marksheet(marksheet_data, current_session_id, school_id):
 
         working_days_by_class[class_id] = working_days
 
-        
-
     for student in students_with_no_attendance:
-        student_session_id = student.get("student_session_id")
+        student_session_id = student["student"].get("session_id")
         if student_session_id is not None:
             _set_student_field(
                 student,
@@ -137,7 +133,7 @@ def get_attendance_for_marksheet(marksheet_data, current_session_id, school_id):
             )
 
     for student in marksheet_data:
-        class_id = student.get("class_id")
+        class_id = student["student"].get("class_id")
         _set_student_field(
             student,
             "working_days",
@@ -145,3 +141,4 @@ def get_attendance_for_marksheet(marksheet_data, current_session_id, school_id):
         )
 
     return marksheet_data
+
