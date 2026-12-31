@@ -97,6 +97,10 @@ def login():
 @login_required
 def me():
     try:
+        if "school_heading_image" not in session:
+            school = Schools.query.filter_by(id=session.get("school_id")).first()
+            session["school_heading_image"] = school.school_heading_image or "" if school else ""
+
         dict_session = dict(session)
     except Exception as e:
         return jsonify({ "error": e }), 400

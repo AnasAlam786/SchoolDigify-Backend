@@ -104,6 +104,7 @@ def save_sessions(user=None, user_id=None):
     session["role"] = role.role_name
     session["all_sessions"] = [int(s.session) for s in sessions]
     session["school_name"] = school.School_Name
+    session["school_heading_image"] = school.school_heading_image or ""
     session["user_id"] = user_obj.id
     session["logo"] = get_local_logo(school)
     session["email"] = user_obj.email
