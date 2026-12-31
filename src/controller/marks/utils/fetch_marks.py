@@ -1,3 +1,4 @@
+
 from src import db
 
 from src.model.ClassExams import ClassExams
@@ -8,6 +9,91 @@ from src.model.ClassSubject import ClassSubject
 from src.model.Subjects import Subjects
 from src.model.Exams import Exams
 from src.model.StudentMarks import StudentMarks
+
+
+
+def get_student_ranks(class_id, session_id, exam_ids, subject_ids, student_session_ids=None):
+
+    score = db.func.btrim(StudentMarks.score)
+
+    numeric_score = db.case(
+        (
+            score.op("~")(r"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$"),
+            db.cast(score, db.Float),
+        ),
+        else_=0.0,
+    )
+
+    # =========================================================
+    # 1. GET TOTALS FOR ALL STUDENTS
+    # =========================================================
+
+    totals = (
+        db.session.query(
+            StudentSessions.id.label("student_session_id"),
+            db.func.coalesce(
+                db.func.sum(numeric_score), 0
+            ).label("grand_total"),
+        )
+        .outerjoin(
+            StudentMarks,
+            db.and_(
+                StudentMarks.student_session_id == StudentSessions.id,
+                StudentMarks.exm_id.in_(exam_ids),
+                StudentMarks.subject_id.in_(subject_ids),
+            ),
+        )
+        .filter(
+            StudentSessions.class_id == class_id,
+            StudentSessions.session_id == session_id,
+        )
+        .group_by(
+            StudentSessions.id
+        )
+        .subquery()
+    )
+
+
+    # =========================================================
+    # 2. CALCULATE RANK
+    # =========================================================
+
+    ranked = (
+        db.session.query(
+            totals.c.student_session_id,
+            totals.c.grand_total,
+            db.func.rank().over(
+                order_by=totals.c.grand_total.desc()
+            ).label("rank"),
+        )
+        .subquery()
+    )
+
+
+    # =========================================================
+    # 3. GET REQUIRED STUDENTS
+    # =========================================================
+
+    query = db.session.query(
+        ranked.c.student_session_id,
+        ranked.c.grand_total,
+        ranked.c.rank,
+    )
+
+    if student_session_ids is not None:
+        query = query.filter(
+            ranked.c.student_session_id.in_(student_session_ids)
+        )
+
+    return {
+        row.student_session_id: {
+            "grand_total": float(row.grand_total or 0),
+            "rank": row.rank,
+        }
+        for row in query.all()
+    }
+
+
 
 def result_data(
     school_id,
@@ -45,7 +131,7 @@ def result_data(
         )
     )
 
-    if student_session_ids:
+    if student_session_ids is not None:
         student_query = student_query.filter(
             StudentSessions.id.in_(student_session_ids)
         )
@@ -144,7 +230,7 @@ def result_data(
 
 
     # =========================================================
-    # 4. GET ALL MARKS
+    # 4. PREPARE IDS AND GET RANK MAPPING
     # =========================================================
 
     student_ids = [
@@ -162,8 +248,26 @@ def result_data(
         for subject in subject_rows
     ]
 
+    rank_mapping = get_student_ranks(
+        class_id,
+        session_id,
+        exam_ids,
+        subject_ids,
+        student_ids,
+    )
+
+
+    # =========================================================
+    # 5. GET MARKS
+    # =========================================================
+
     mark_rows = (
-        db.session.query(StudentMarks)
+        db.session.query(
+            StudentMarks.student_session_id,
+            StudentMarks.exm_id,
+            StudentMarks.subject_id,
+            StudentMarks.score,
+        )
         .filter(
             StudentMarks.student_session_id.in_(student_ids),
             StudentMarks.exm_id.in_(exam_ids),
@@ -172,40 +276,31 @@ def result_data(
         .all()
     )
 
-
-    # =========================================================
-    # 5. MAKE MARKS LOOKUP
-    # =========================================================
-
-    marks_lookup = {}
-
-    for mark in mark_rows:
-
-        key = (
+    marks_lookup = {
+        (
             mark.student_session_id,
             mark.exm_id,
             mark.subject_id,
-        )
-
-        marks_lookup[key] = mark.score
+        ): mark.score
+        for mark in mark_rows
+    }
 
 
     # =========================================================
     # 6. BUILD EXAM DEFINITIONS
     # =========================================================
 
-    exams = []
-
-    for exam in exam_rows:
-
-        exams.append({
+    exams = [
+        {
             "id": exam.class_exam_id,
             "exam_id": exam.exam_id,
             "name": exam.exam_code,
             "weightage": float(exam.weightage or 0),
             "term": exam.term,
             "display_order": exam.display_order,
-        })
+        }
+        for exam in exam_rows
+    ]
 
 
     # =========================================================
@@ -228,13 +323,11 @@ def result_data(
 
             for exam in exam_rows:
 
-                key = (
+                score = marks_lookup.get((
                     student_session.id,
                     exam.class_exam_id,
                     subject.class_subject_id,
-                )
-
-                score = marks_lookup.get(key)
+                ))
 
                 marks[str(exam.class_exam_id)] = (
                     score if score is not None else ""
@@ -251,12 +344,11 @@ def result_data(
 
 
         # -----------------------------------------------------
-        # Calculate each exam's total and percentage
+        # Calculate exam totals
         # -----------------------------------------------------
 
         exam_totals = {}
 
-        grand_total = 0
         grand_max_total = 0
 
         for exam in exam_rows:
@@ -268,13 +360,11 @@ def result_data(
 
             for subject in subject_rows:
 
-                key = (
+                score = marks_lookup.get((
                     student_session.id,
                     exam.class_exam_id,
                     subject.class_subject_id,
-                )
-
-                score = marks_lookup.get(key)
+                ))
 
                 if score not in (None, ""):
 
@@ -284,7 +374,6 @@ def result_data(
                         pass
 
 
-            # Exam percentage
             if exam_max_total > 0:
                 exam_percentage = (
                     exam_total / exam_max_total
@@ -299,8 +388,17 @@ def result_data(
                 "percentage": round(exam_percentage, 2),
             }
 
-            grand_total += exam_total
             grand_max_total += exam_max_total
+
+
+        # -----------------------------------------------------
+        # Get grand total and rank
+        # -----------------------------------------------------
+
+        rank_data = rank_mapping.get(student_session.id, {})
+
+        grand_total = rank_data.get("grand_total", 0)
+        rank = rank_data.get("rank")
 
 
         # -----------------------------------------------------
@@ -375,40 +473,13 @@ def result_data(
                 "grand_total": round(grand_total, 2),
                 "grand_max_total": round(grand_max_total, 2),
                 "overall_percentage": round(overall_percentage, 2),
-                "rank": None,
+                "rank": rank,
             },
         })
 
 
     # =========================================================
-    # 8. CALCULATE RANK
-    #
-    # Rank is based on overall percentage.
-    # Equal percentages receive the same rank.
-    # =========================================================
-
-    sorted_results = sorted(
-        results,
-        key=lambda result: result["summary"]["overall_percentage"],
-        reverse=True,
-    )
-
-    previous_percentage = None
-    current_rank = 0
-
-    for position, result in enumerate(sorted_results, start=1):
-
-        percentage = result["summary"]["overall_percentage"]
-
-        if percentage != previous_percentage:
-            current_rank = position
-
-        result["summary"]["rank"] = current_rank
-        previous_percentage = percentage
-
-
-    # =========================================================
-    # 9. RETURN RESULTS
+    # 8. RETURN RESULTS
     #
     # Original student order is preserved.
     # =========================================================
