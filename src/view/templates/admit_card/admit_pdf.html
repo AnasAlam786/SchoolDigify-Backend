@@ -6,358 +6,342 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admit Cards</title>
     <link rel="icon" href="static/logo.svg" type="image/svg+xml">
-    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Page setup */
-
         @page {
-            size: A4 portrait;
-            /* or portrait if needed */
-            margin: 2mm;
-            /* safe margin to prevent printer cutoff */
+            size: A4 landscape;
+            margin: 6mm;
+        }
+
+        @font-face {
+            font-family: 'SignatureFont';
+            src: url("{{ url_for('static', filename='Bastliga One.ttf', _external=True) }}") format('truetype');
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            color: #172033;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        body {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
         .a4-page {
-            width: 297mm;
-            height: 210mm;
-            padding: 1mm;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            /* small gap to avoid exact 50% wrapping glitches */
-            justify-content: flex-start;
-            /* prevent uneven spacing that can cause wrapping/overlap */
+            width: 100%;
+            min-height: 198mm;
+            height: 198mm;
             margin: 0 auto;
-            background-color: #fff;
+            padding: 2mm;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 4mm;
+            page-break-after: always;
+            break-after: page;
         }
 
-        /* Card container - 2 rows × 2 columns per page */
-        .card-container {
-            width: calc(50% - 4px);
-            /* account for gap */
-            height: 49.9%;
-            box-sizing: border-box;
+        .a4-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
         }
 
-        /* Both mode - 2 cards side by side */
+        .a4-page.paired-page {
+            grid-template-rows: 1fr;
+        }
+
+        .card-container,
         .both-container {
-            width: calc(50% - 4px);
-            /* account for gap */
-            height: 49.9%;
-            box-sizing: border-box;
+            min-width: 0;
+            min-height: 0;
+            position: relative;
         }
 
-        /* Ensure card content doesn't overflow and push other cards */
         .card {
+            width: 100%;
             height: 100%;
             overflow: hidden;
-            /* prevent content overflow that can overlap siblings */
-        }
-
-        /* Card styling */
-        .card {
-            height: 100%;
-            /* border: 2px solid #000; */
-            border-radius: 5px;
-            padding: 5px;
-            box-sizing: border-box;
+            background: #fff;
+            border: 1px solid #27364d;
+            border-radius: 3mm;
             display: flex;
             flex-direction: column;
+            position: relative;
         }
 
-        /* Make all card text black by default */
-        .card,
-        .card * {
-            color: #000 !important;
-        }
-
-        /* Keep the Admit Card paragraph gray */
-        .card-header p {
-            color: #6c757d !important;
-            /* Gray text only for this p */
-        }
-
-        /* Card header - flex to align logo and text */
-        .card-header {
-            display: flex;
+        .admit-header {
+            min-height: 25mm;
+            padding: 2mm 4mm;
+            display: grid;
+            grid-template-columns: 18mm 1fr;
+            gap: 3mm;
             align-items: center;
-            /* space between logo and text */
-            padding: 0.5rem;
-            background-color: transparent;
-            border-bottom: 1px solid #ccc;
+            border-bottom: 0.55mm solid #163b6e;
+            background: linear-gradient(180deg, #f7f9fc 0%, #fff 100%);
         }
 
-        .card-header .school-info {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            /* vertical centering inside text column */
-            align-items: center;
-            /* horizontally center h4 and p */
-            width: 100%;
-            /* take remaining space */
-        }
-
-        .card-header h4 {
-            font-size: 1.7rem;
-            font-weight: 900;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            margin: 0;
-
-            /* Prevent wrapping */
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-
-            /* Better fitting */
-            width: 100%;
-            text-align: center;
-        }
-
-        .card-header p {
-            font-size: 1.5rem;
-            font-weight: 500;
-            color: #6c757d;
-            /* keep gray */
-            margin: 0;
-            text-align: center;
-            /* center this p */
-        }
-
-        /* Logo styling */
-        .card-header img.logo {
-            width: 70px;
-            height: 70px;
+        .school-logo {
+            width: 18mm;
+            height: 18mm;
             object-fit: contain;
         }
 
-        /* Student info section */
-        .student-section {
-            display: flex;
-            align-items: center;
-            /* Vertically centers image and table */
-            justify-content: center;
-            /* Horizontally centers the whole section */
-            gap: 10px;
-            /* Space between image and table */
+        .school-heading {
+            min-width: 0;
+            text-align: center;
         }
 
-        .student-section img {
-            width: 150px;
-            height: 170px;
+        .school-name {
+            margin: 0;
+            color: #163b6e;
+            font-size: 18pt;
+            line-height: 1.05;
+            font-weight: 900;
+            letter-spacing: 0.2mm;
+            text-transform: uppercase;
+        }
+
+        .school-contact {
+            margin: 0.5mm 0 0;
+            color: #546176;
+            font-size: 9pt;
+            line-height: 1.25;
+        }
+
+        .admit-title {
+            display: inline-block;
+            margin-top: 0.8mm;
+            padding: 0.5mm 4mm;
+            color: #fff;
+            background: #163b6e;
+            border-radius: 10mm;
+            font-size: 8.5pt;
+            font-weight: 800;
+            letter-spacing: 0.35mm;
+            text-transform: uppercase;
+        }
+
+        .admit-body {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: 34mm 1fr;
+            gap: 4mm;
+            padding: 3mm 4mm 2mm;
+        }
+
+        .photo-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .student-photo {
+            width: 32mm;
+            height: 38mm;
             object-fit: cover;
             object-position: top;
-            border: 2px solid #808080;
+            border: 0.5mm solid #718096;
+            border-radius: 1mm;
+            background: #edf1f5;
+        }
+
+        .card-header {
+            min-height: 24mm;
+            padding: 3mm 5mm;
+            display: grid;
+            grid-template-columns: 18mm 1fr;
+            gap: 4mm;
+            align-items: center;
+            border-bottom: 0.7mm solid #163b6e;
+            background: #f7f9fc;
+        }
+
+        .card-header .logo {
+            width: 18mm;
+            height: 18mm;
+            object-fit: contain;
+        }
+
+        .card-header .school-info {
+            min-width: 0;
+            text-align: center;
+        }
+
+        .card-header h4 {
             margin: 0;
-            /* Remove top margin so flex centering works */
-        }
-
-        /* Student details table */
-        .student-section table {
-            width: 100%;
-            font-size: 1.5rem;
-            border-collapse: collapse;
-        }
-
-        .student-section td {
-            padding: 5px;
-        }
-
-        /* Exam scheme styling - FIXED */
-        .exam-scheme {
-            padding: 2px;
-            height: 100%;
-            /* fill card space */
-            box-sizing: border-box;
-        }
-
-        .exam-scheme table {
-            width: 100%;
-            height: 100%;
-            /* make table stretch */
-            border-collapse: collapse;
-            font-size: 0.9rem;
-            table-layout: fixed;
-            /* align columns */
-        }
-
-        .exam-scheme thead {
-            height: 20px;
-            /* fixed header row height */
-        }
-
-        .exam-scheme tbody {
-            height: calc(100% - 40px);
-            /* take remaining space after header */
-        }
-
-        .exam-scheme tbody tr {
-            height: calc(100% / var(--row-count));
-            /* distribute equally */
-        }
-
-        .exam-scheme th,
-        .exam-scheme td {
-            border: 1px solid #000;
-            text-align: center;
-            word-wrap: break-word;
-            vertical-align: middle;
-        }
-
-        .exam-scheme td {
-            background-color: #f8f9fa;
-            font-weight: bold;
-        }
-
-        .exam-scheme tr:nth-child(even) {
-            background-color: #f8f9fa;
-        }
-
-        .exam-scheme tr:nth-child(odd) {
-            background-color: #fff;
-        }
-
-        .exam-scheme-title {
-            font-size: 0.9rem;
-            font-weight: bold;
-            text-align: center;
-            color: #000000;
+            color: #163b6e;
+            font-size: 13pt;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            margin: 3px 0;
         }
 
-        /* Fee notice styling */
-        .fee-notice {
-            padding: 2px;
-            height: 100%;
-            box-sizing: border-box;
-        }
-
-        .fee-notice-title {
-            font-size: 1rem;
-            font-weight: bold;
-            text-align: center;
-            color: #000000;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin: 3px 0 5px 0;
-        }
-
-        /* Fee notice student information */
-        .fee-student-info {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 6px;
-            font-size: 1rem;
-            table-layout: fixed;
-        }
-
-        .fee-student-info td {
-            padding: 2px 4px;
-            vertical-align: middle;
-            line-height: 1.2;
-        }
-
-        .fee-student-info .label {
+        .card-header p {
+            margin: 1mm 0 0;
+            color: #445166;
+            font-size: 9pt;
             font-weight: 700;
-            width: 15%;
-            white-space: nowrap;
         }
 
-        .fee-student-info .value {
-            width: 35%;
-            word-wrap: break-word;
+        .details-block {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
         }
 
+        .student-name {
+            margin: 0 0 2mm;
+            padding-bottom: 1.5mm;
+            color: #172033;
+            font-size: 15pt;
+            line-height: 1.1;
+            font-weight: 800;
+            border-bottom: 0.4mm solid #d8dee8;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            column-gap: 4mm;
+            row-gap: 1mm;
+        }
+
+        .detail-item {
+            min-width: 0;
+            padding: 0.8mm 0;
+            border-bottom: 0.25mm solid #e7ebf1;
+        }
+
+        .detail-label {
+            display: block;
+            color: #667085;
+            font-size: 6.5pt;
+            font-weight: 700;
+            letter-spacing: 0.15mm;
+            text-transform: uppercase;
+        }
+
+        .detail-value {
+            display: block;
+            margin-top: 0.4mm;
+            color: #172033;
+            font-size: 9pt;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+
+        .admit-footer {
+            margin: 0 4mm 2mm;
+            padding-top: 2mm;
+            display: grid;
+            grid-template-columns: 1fr 42mm;
+            gap: 5mm;
+            align-items: end;
+            border-top: 0.35mm solid #d8dee8;
+        }
+
+        .instructions {
+            margin: 0;
+            color: #3f4b60;
+            font-size: 7pt;
+            line-height: 1.35;
+        }
+
+        .instructions strong {
+            color: #172033;
+        }
+
+        .signature {
+            text-align: center;
+            color: #172033;
+            font-size: 7pt;
+        }
+
+        .signature-name {
+            min-height: 12mm;
+            display: flex;
+            align-items: end;
+            justify-content: center;
+            padding-bottom: 1mm;
+            color: #15803d;
+            font-family: 'SignatureFont', cursive;
+            font-size: 22pt;
+            border-bottom: 0.35mm solid #172033;
+        }
+
+        .signature-label {
+            padding-top: 1mm;
+            font-weight: 700;
+        }
+
+        .exam-scheme,
+        .fee-notice {
+            height: 100%;
+            padding: 3mm;
+        }
+
+        .exam-scheme table,
         .fee-notice table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 1rem;
-            table-layout: fixed;
         }
 
+        .exam-scheme th,
+        .exam-scheme td,
         .fee-notice th,
         .fee-notice td {
-            border: 1px solid #000;
+            border: 0.25mm solid #9aa7ba;
+            padding: 1.5mm;
             text-align: center;
-            word-wrap: break-word;
-            vertical-align: middle;
-            padding: 3px 4px;
-            line-height: 1.2;
+            font-size: 8pt;
         }
 
+        .exam-scheme th,
         .fee-notice th {
-            background-color: #f8f9fa;
+            background: #e9eef6;
+            color: #163b6e;
         }
 
-        .fee-notice td {
-            font-weight: bold;
+        .exam-scheme-title,
+        .fee-notice-title {
+            margin: 0 0 2mm;
+            color: #163b6e;
+            text-align: center;
+            font-size: 12pt;
+            font-weight: 800;
+            text-transform: uppercase;
         }
 
-        .fee-total {
-            margin-top: 5px;
-            text-align: right;
-            font-size: 1rem;
-            font-weight: bold;
-        }
-
-        /* Print adjustments */
         @media print {
 
             html,
             body {
-                width: 297mm;
-                height: 210mm;
-                background: #fff;
+                width: 100%;
+                min-height: 0;
             }
 
             body {
-                margin: 0;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: flex-start;
             }
 
-            .card-header h4,
-            .card-header p,
-            .student-section table {
-                color: #000 !important;
-            }
-
-            .exam-scheme th {
-                background-color: #f8f9fa !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-
-            .exam-scheme tr:nth-child(even) {
-                background-color: #f8f9fa !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-
-            .fee-notice th {
-                background-color: #f8f9fa !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-
-            /* Ensure paired admit+scheme stays together and occupies a full printed page */
-            .both-wrapper {
-                /* Avoid breaking the pair across pages */
-                page-break-inside: avoid;
-                -webkit-column-break-inside: avoid;
-                break-inside: avoid;
-                /* Force each pair to start on a fresh printed page */
-                page-break-after: always;
-                break-after: page;
-            }
-
-            /* Prevent an extra blank page after the last pair */
-            .both-wrapper:last-child {
-                page-break-after: auto;
-                break-after: auto;
+            .a4-page {
+                width: 100%;
+                height: 198mm;
+                margin: 0 auto;
+                padding: 2mm;
+                align-content: stretch;
+                justify-content: stretch;
             }
         }
     </style>
@@ -370,46 +354,73 @@
     <!-- ========================================================= -->
 
     {% macro admit_card(student, show_school_header=true) %}
-    <div class="card" style="border: 2px solid #000;">
+    <div class="card">
 
         {% if show_school_header %}
-        <div class="card-header">
-            <img src="{{ session['logo'] }}" alt="School Logo" class="logo" loading="lazy">
-            <div class="school-info">
-                <h4>{{ school }}</h4>
-                <p style="font-size: 20px;">{{ admit_heading }}</p>
+        <div class="admit-header">
+            {% if session['logo'] %}
+            <img src="{{ session['logo'] }}" alt="{{ school }} logo" class="school-logo" loading="lazy">
+            {% else %}
+            <div class="school-logo"></div>
+            {% endif %}
+            <div class="school-heading">
+                <h4 class="school-name">{{ school }}</h4>
+                {% if school_address or school_phone %}
+                <p class="school-contact">
+                    {{ school_address }}{% if school_address and school_phone %} &nbsp;|&nbsp; {% endif %}{{
+                    school_phone }}
+                </p>
+                {% endif %}
+                <span class="admit-title">{{ admit_heading or 'Admit Card' }}</span>
             </div>
         </div>
         {% endif %}
 
-        <div class="student-section" style="margin-top: 12px;">
-            <img src="{{ ('https://lh3.googleusercontent.com/d/' + student.IMAGE + '=s200') if student.IMAGE else '' }}"
-                alt="Paste Photo Here">
+        <div class="admit-body">
+            <div class="photo-block">
+                {% if student.IMAGE %}
+                <img src="{{ 'https://lh3.googleusercontent.com/d/' + student.IMAGE + '=s200' }}"
+                    alt="Photo of {{ student.STUDENTS_NAME }}" class="student-photo" loading="lazy">
+                {% else %}
+                <div class="student-photo"></div>
+                {% endif %}
+            </div>
 
-            <div class="ms-3 text-start">
-                <table>
-                    <tr>
-                        <td style="font-weight:700">Name</td>
-                        <td>{{ student.STUDENTS_NAME }}</td>
-                    </tr>
+            <div class="details-block">
+                <h3 class="student-name">{{ student.STUDENTS_NAME }}</h3>
+                <div class="details-grid">
+                    <div class="detail-item">
+                        <span class="detail-label">Father's Name</span>
+                        <span class="detail-value">{{ student.FATHERS_NAME or '-' }}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Roll Number</span>
+                        <span class="detail-value">{{ student.ROLL or '-' }}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Class</span>
+                        <span class="detail-value">{{ student.CLASS or '-' }}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Date of Birth</span>
+                        <span class="detail-value">{{ student.DOB or '-' }}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="detail-label">Contact Number</span>
+                        <span class="detail-value">{{ student.PHONE or '-' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                    <tr>
-                        <td style="font-weight:700">F/N</td>
-                        <td>{{ student.FATHERS_NAME }}</td>
-                    </tr>
-
-                    <!-- <tr><td style="font-weight:700">M/N</td><td>{{ student.MOTHERS_NAME }}</td></tr> -->
-
-                    <tr>
-                        <td style="font-weight:700">Class</td>
-                        <td>{{ student.CLASS }} - {{ student.ROLL }}</td>
-                    </tr>
-
-                    <tr>
-                        <td style="font-weight:700">Phone</td>
-                        <td>{{ student.PHONE }}</td>
-                    </tr>
-                </table>
+        <div class="admit-footer">
+            <p class="instructions">
+                <strong>Important:</strong> Candidates must bring this card to the examination hall and present it with
+                a valid photo identification. Entry is not permitted without the admit card.
+            </p>
+            <div class="signature">
+                <div class="signature-name">{{ principal_name }}</div>
+                <div class="signature-label">Principal / Authorized Signatory</div>
             </div>
         </div>
 
@@ -460,223 +471,226 @@
     {% endmacro %}
 
 
-{% macro fee_notice(student, show_school_header=false) %}
+    {% macro fee_notice(student, show_school_header=false) %}
 
     {% if student.fee_notice %}
 
-        <div class="card"
-             style="border: 2px solid #000; border-radius: 5px; overflow: hidden; background: #fff;">
+    <div class="card" style="border: 2px solid #000; border-radius: 5px; overflow: hidden; background: #fff;">
 
-            {% if show_school_header %}
+        {% if show_school_header %}
 
-                <div class="card-header"
-                     style="padding: 8px 10px; display: flex; align-items: center; border-bottom: 1.5px solid #000; background: #fafafa;">
+        <div class="card-header"
+            style="padding: 8px 10px; display: flex; align-items: center; border-bottom: 1.5px solid #000; background: #fafafa;">
 
-                    <img src="{{ session['logo'] }}"
-                         alt="School Logo"
-                         class="logo"
-                         loading="lazy"
-                         style="width: 45px; height: 45px; object-fit: contain; margin-right: 10px;">
+            <img src="{{ session['logo'] }}" alt="School Logo" class="logo" loading="lazy"
+                style="width: 45px; height: 45px; object-fit: contain; margin-right: 10px;">
 
-                    <div class="school-info">
+            <div class="school-info">
 
-                        <h4 style="margin: 0; font-size: 17px; font-weight: 800;">
-                            {{ school }}
-                        </h4>
+                <h4 style="margin: 0; font-size: 17px; font-weight: 800;">
+                    {{ school }}
+                </h4>
 
-                        <p style="font-size: 20px;"> {{ fee_heading }} </p>
-
-                    </div>
-
-                </div>
-
-            {% else %}
-
-                <div style="padding: 1px 10px; background: #fafafa;">
-
-                    <h4 class="fee-notice-title"
-                        style="text-align: center; margin: 0; font-size: 17px; font-weight: 800;">
-                        {{ fee_heading }}
-                    </h4>
-
-                </div>
-
-            {% endif %}
-
-
-            <div class="fee-notice" style="padding: 9px 11px 11px;">
-
-
-                <!-- Student Information -->
-
-                <table class="fee-student-info"
-                       style="width: 100%; border-collapse: collapse; margin-bottom: 9px; font-size: 15px;">
-
-                    <tr>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; width: 12%; font-weight: 700; background: #f2f2f2;">
-                            Name
-                        </td>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; width: 38%; font-weight: 600;">
-                            {{ student.STUDENTS_NAME }}
-                        </td>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; width: 12%; font-weight: 700; background: #f2f2f2;">
-                            Class
-                        </td>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; width: 38%; font-weight: 600;">
-                            {{ student.CLASS }}
-                        </td>
-
-                    </tr>
-
-                    <tr>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 700; background: #f2f2f2;">
-                            Father
-                        </td>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 600;">
-                            {{ student.FATHERS_NAME }}
-                        </td>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 700; background: #f2f2f2;">
-                            Roll No
-                        </td>
-
-                        <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 600;">
-                            {{ student.ROLL }}
-                        </td>
-
-                    </tr>
-
-                </table>
-
-
-                <!-- Due Fee Table -->
-
-                <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-
-                    <thead>
-
-                        <tr>
-
-                            <th style="padding: 6px 7px; border: 1px solid #000; text-align: left; width: 65%; background: #eeeeee; font-size: 12px; font-weight: 800;">
-                                Fee Details
-                            </th>
-
-                            <th style="padding: 6px 7px; border: 1px solid #000; text-align: right; width: 35%; background: #eeeeee; font-size: 12px; font-weight: 800;">
-                                Amount
-                            </th>
-
-                        </tr>
-
-                    </thead>
-
-
-                    <tbody>
-
-                        {% for fee_type in student.fee_notice['items'] | map(attribute='fee_type') | unique %}
-
-                            {% set fee_items = student.fee_notice['items']
-                                | selectattr('fee_type', 'equalto', fee_type)
-                                | list %}
-
-                            <tr>
-
-                                <td style="padding: 7px; border: 1px solid #ccc; line-height: 1.45; vertical-align: middle;">
-
-                                    <strong style="font-size: 12px; font-weight: 600;">
-                                        {{ fee_type }}
-                                    </strong>
-
-                                    <span style="font-size: 12.5px; font-weight: 900;">
-                                        —
-                                        {% for item in fee_items %}
-                                            {{ item['period_name'] }}{% if not loop.last %}, {% endif %}
-                                        {% endfor %}
-                                    </span>
-
-                                </td>
-
-                                <td style="padding: 3px; border: 1px solid #ccc; text-align: right; white-space: nowrap; vertical-align: middle;">
-
-                                    <span style="font-size: 15px; color: #c00000; font-weight: 700;">
-                                        {{ fee_items | length }} ×
-                                        ₹{{ "%.2f"|format(fee_items[0]['amount']) }}
-                                    </span>
-
-                                    <span style="font-size: 12px; color: #555; margin: 0 2px;">
-                                        =
-                                    </span>
-
-                                    <strong style="font-size: 15px; color: #c00000; font-weight: 800;">
-                                        ₹{{ "%.2f"|format(
-                                            fee_items | sum(attribute='due_amount')
-                                        ) }}
-                                    </strong>
-
-                                </td>
-
-                            </tr>
-
-                        {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-
-                <!-- Total Due -->
-
-                <div style="margin-top: 10px; border: 2px solid #000; border-radius: 4px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
-
-                    <div>
-
-                        <div style="font-size: 15px; font-weight: 900; letter-spacing: 0.2px;">
-                            TOTAL DUE AMOUNT 
-                        </div>
-
-                        <div style="margin-top: 3px; font-size: 15px; font-weight: 900;">
-                            कुल बकाया राशि
-                        </div>
-
-                    </div>
-
-
-                    <div style="padding: 5px 10px; border: 2px solid #c00000; border-radius: 3px; background: #fff; color: #c00000; font-size: 20px; font-weight: 900; white-space: nowrap;">
-
-                        ₹{{ "%.2f"|format(student.fee_notice['total_due']) }}
-
-                    </div>
-
-                </div>
-
-
-                <!-- Payment Warning -->
-
-                <div style="margin-top: 8px; padding: 6px 8px; border-top: 1px solid #c00000; border-bottom: 1px solid #c00000; text-align: center; color: #c00000;">
-
-                    <div style="font-size: 11px; font-weight: 800;">
-                        ⚠ Please pay this fee before examination.
-                    </div>
-
-                    <div style="margin-top: 3px; font-size: 11px; font-weight: 700;">
-                        ⚠ कृपया परीक्षा से पहले इस शुल्क का भुगतान करें।
-                    </div>
-
-                </div>
-
+                <p style="font-size: 20px;"> {{ fee_heading }} </p>
 
             </div>
 
         </div>
 
+        {% else %}
+
+        <div style="padding: 1px 10px; background: #fafafa;">
+
+            <h4 class="fee-notice-title" style="text-align: center; margin: 0; font-size: 17px; font-weight: 800;">
+                {{ fee_heading }}
+            </h4>
+
+        </div>
+
+        {% endif %}
+
+
+        <div class="fee-notice" style="padding: 9px 11px 11px;">
+
+
+            <!-- Student Information -->
+
+            <table class="fee-student-info"
+                style="width: 100%; border-collapse: collapse; margin-bottom: 9px; font-size: 15px;">
+
+                <tr>
+
+                    <td
+                        style="padding: 2px 1px; border: 1px solid #999; width: 12%; font-weight: 700; background: #f2f2f2;">
+                        Name
+                    </td>
+
+                    <td style="padding: 2px 1px; border: 1px solid #999; width: 38%; font-weight: 600;">
+                        {{ student.STUDENTS_NAME }}
+                    </td>
+
+                    <td
+                        style="padding: 2px 1px; border: 1px solid #999; width: 12%; font-weight: 700; background: #f2f2f2;">
+                        Class
+                    </td>
+
+                    <td style="padding: 2px 1px; border: 1px solid #999; width: 38%; font-weight: 600;">
+                        {{ student.CLASS }}
+                    </td>
+
+                </tr>
+
+                <tr>
+
+                    <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 700; background: #f2f2f2;">
+                        Father
+                    </td>
+
+                    <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 600;">
+                        {{ student.FATHERS_NAME }}
+                    </td>
+
+                    <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 700; background: #f2f2f2;">
+                        Roll No
+                    </td>
+
+                    <td style="padding: 2px 1px; border: 1px solid #999; font-weight: 600;">
+                        {{ student.ROLL }}
+                    </td>
+
+                </tr>
+
+            </table>
+
+
+            <!-- Due Fee Table -->
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+
+                <thead>
+
+                    <tr>
+
+                        <th
+                            style="padding: 6px 7px; border: 1px solid #000; text-align: left; width: 65%; background: #eeeeee; font-size: 12px; font-weight: 800;">
+                            Fee Details
+                        </th>
+
+                        <th
+                            style="padding: 6px 7px; border: 1px solid #000; text-align: right; width: 35%; background: #eeeeee; font-size: 12px; font-weight: 800;">
+                            Amount
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody>
+
+                    {% for fee_type in student.fee_notice['items'] | map(attribute='fee_type') | unique %}
+
+                    {% set fee_items = student.fee_notice['items']
+                    | selectattr('fee_type', 'equalto', fee_type)
+                    | list %}
+
+                    <tr>
+
+                        <td style="padding: 7px; border: 1px solid #ccc; line-height: 1.45; vertical-align: middle;">
+
+                            <strong style="font-size: 12px; font-weight: 600;">
+                                {{ fee_type }}
+                            </strong>
+
+                            <span style="font-size: 12.5px; font-weight: 900;">
+                                —
+                                {% for item in fee_items %}
+                                {{ item['period_name'] }}{% if not loop.last %}, {% endif %}
+                                {% endfor %}
+                            </span>
+
+                        </td>
+
+                        <td
+                            style="padding: 3px; border: 1px solid #ccc; text-align: right; white-space: nowrap; vertical-align: middle;">
+
+                            <span style="font-size: 15px; color: #c00000; font-weight: 700;">
+                                {{ fee_items | length }} ×
+                                ₹{{ "%.2f"|format(fee_items[0]['amount']) }}
+                            </span>
+
+                            <span style="font-size: 12px; color: #555; margin: 0 2px;">
+                                =
+                            </span>
+
+                            <strong style="font-size: 15px; color: #c00000; font-weight: 800;">
+                                ₹{{ "%.2f"|format(
+                                fee_items | sum(attribute='due_amount')
+                                ) }}
+                            </strong>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+
+            <!-- Total Due -->
+
+            <div
+                style="margin-top: 10px; border: 2px solid #000; border-radius: 4px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+
+                <div>
+
+                    <div style="font-size: 15px; font-weight: 900; letter-spacing: 0.2px;">
+                        TOTAL DUE AMOUNT
+                    </div>
+
+                    <div style="margin-top: 3px; font-size: 15px; font-weight: 900;">
+                        कुल बकाया राशि
+                    </div>
+
+                </div>
+
+
+                <div
+                    style="padding: 5px 10px; border: 2px solid #c00000; border-radius: 3px; background: #fff; color: #c00000; font-size: 20px; font-weight: 900; white-space: nowrap;">
+
+                    ₹{{ "%.2f"|format(student.fee_notice['total_due']) }}
+
+                </div>
+
+            </div>
+
+
+            <!-- Payment Warning -->
+
+            <div
+                style="margin-top: 8px; padding: 6px 8px; border-top: 1px solid #c00000; border-bottom: 1px solid #c00000; text-align: center; color: #c00000;">
+
+                <div style="font-size: 11px; font-weight: 800;">
+                    ⚠ Please pay this fee before examination.
+                </div>
+
+                <div style="margin-top: 3px; font-size: 11px; font-weight: 700;">
+                    ⚠ कृपया परीक्षा से पहले इस शुल्क का भुगतान करें।
+                </div>
+
+            </div>
+
+
+        </div>
+
+    </div>
+
     {% endif %}
 
-{% endmacro %}
+    {% endmacro %}
 
 
     <!-- ========================================================= -->
@@ -755,7 +769,7 @@
 
     {% for groups in data %}
 
-    <div class="a4-page">
+    <div class="a4-page paired-page">
 
         {% for student in groups %}
 
@@ -784,7 +798,7 @@
 
     {% for groups in data %}
 
-    <div class="a4-page">
+    <div class="a4-page paired-page">
 
         {% for student in groups %}
 
@@ -813,7 +827,7 @@
 
     {% for groups in data %}
 
-    <div class="a4-page">
+    <div class="a4-page paired-page">
 
         {% for student in groups %}
 
@@ -838,5 +852,144 @@
     {% endif %}
 
 </body>
+
+<!-- Paste this whole block just above </body> -->
+<style>
+    @page {
+        size: A4 landscape;
+        margin: 0;
+    }
+
+    /* Fixed A4 sheet, equal slots, 6mm space everywhere */
+    .a4-page,
+    .a4-page.paired-page {
+        width: 297mm;
+        height: 210mm;
+        min-height: 0;
+        margin: 0 auto;
+        padding: 6mm;
+        gap: 6mm;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        overflow: hidden;
+        background: #fff;
+    }
+
+    .card-container,
+    .both-container {
+        display: grid;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    }
+
+    /* Same border on every card */
+    .card {
+        min-height: 0;
+        border: 1px solid #27364d !important;
+        border-radius: 3mm !important;
+    }
+
+    .card-header {
+        min-height: 25mm;
+        padding: 2mm 4mm !important;
+    }
+
+    .card-header p {
+        font-size: 11pt !important;
+    }
+
+    /* Fill the card without overflowing it */
+    .exam-scheme,
+    .fee-notice {
+        flex: 1;
+        height: auto;
+        min-height: 0;
+        padding: 2.5mm 3mm !important;
+    }
+
+    .exam-scheme table {
+        height: 100%;
+    }
+
+    .exam-scheme th,
+    .exam-scheme td {
+        padding: 0.8mm 1.5mm;
+    }
+
+    /* Compact fee notice so it fits half a page */
+    .fee-notice {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .fee-notice th,
+    .fee-notice td {
+        padding-top: 0.8mm !important;
+        padding-bottom: 0.8mm !important;
+    }
+
+    .fee-student-info {
+        font-size: 12px !important;
+        margin-bottom: 2mm !important;
+    }
+
+    .fee-notice>div:nth-of-type(1) {
+        margin-top: auto !important;
+        padding: 1mm 3mm !important;
+    }
+
+    .fee-notice>div:nth-of-type(2) {
+        margin-top: 1.5mm !important;
+        padding: 1mm !important;
+    }
+
+    @media screen {
+
+        html,
+        body {
+            background: #d9dde3;
+        }
+
+        body {
+            padding: 6mm 0;
+        }
+
+        .a4-page {
+            margin-bottom: 6mm;
+            box-shadow: 0 1mm 4mm rgba(0, 0, 0, 0.18);
+            zoom: var(--fit, 1);
+            /* shrinks the preview on small screens */
+        }
+    }
+
+    @media print {
+        body {
+            display: block;
+        }
+
+        /* 0.5mm short of A4 to avoid stray blank pages */
+        .a4-page {
+            height: 209.5mm;
+            break-after: page;
+        }
+
+        .a4-page:last-of-type {
+            break-after: auto;
+            page-break-after: auto;
+        }
+    }
+</style>
+
+<script>
+    (function () {
+        function fit() {
+            var width = document.documentElement.clientWidth;
+            if (!width) return;
+            var sheet = 297 * 96 / 25.4; // A4 landscape width in CSS px
+            document.documentElement.style.setProperty('--fit', Math.min(1, (width - 16) / sheet));
+        }
+        fit();
+        window.addEventListener('resize', fit);
+    })();
+</script>
 
 </html>

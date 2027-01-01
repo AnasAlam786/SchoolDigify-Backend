@@ -253,8 +253,10 @@ def get_admit_cards_api():
         role_id=2,
     ).scalar() or ''
 
+    print(principal_name)
+
     html = render_template(
-        'admit_card/admit_pdf_detailed.html',
+        'admit_card/admit_pdf.html',
         data=pages,
         logo=logo,
         school=school_name,
